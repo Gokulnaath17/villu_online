@@ -431,3 +431,85 @@ export async function getRecentHistory(
 	}
 	return unique.slice(0, safeLimit);
 }
+
+// ─── Car Mode Library Pool ──────────────────────────────────────────────────
+
+export interface CarRideLibrary {
+	likedTracks: SongTrack[];
+	playlists: (Playlist & { tracks: SongTrack[] })[];
+}
+
+export async function getCarRideLibrary(
+	db: D1Database | undefined,
+	userId: string
+): Promise<CarRideLibrary> {
+	const [likedTracks, playlists] = await Promise.all([
+		getLikedSongs(db, userId),
+		getUserPlaylists(db, userId)
+	]);
+
+	if (playlists.length === 0) {
+		return { likedTracks, playlists: [] };
+	}
+
+	if (db) {
+		try {
+			const { results } = await db
+				.prepare(
+					`SELECT pt.playlist_id as playlistId, pt.video_id as videoId,
+					        pt.title, pt.artist, pt.thumbnail, pt.duration, pt.position
+					 FROM playlist_tracks pt
+					 INNER JOIN playlists p ON p.id = pt.playlist_id
+					 WHERE p.user_id = ?
+					 ORDER BY pt.playlist_id ASC, pt.position ASC`
+				)
+				.bind(userId)
+				.all();
+
+			const tracksByPlaylist = new Map<string, SongTrack[]>();
+			for (const row of (results as any[]) || []) {
+				const list = tracksByPlaylist.get(row.playlistId) || [];
+				list.push({
+					videoId: row.videoId,
+					title: row.title,
+					artist: row.artist,
+					thumbnail: row.thumbnail,
+					duration: row.duration
+				});
+				tracksByPlaylist.set(row.playlistId, list);
+			}
+
+			return {
+				likedTracks,
+				playlists: playlists.map((pl) => ({
+					...pl,
+					tracks: tracksByPlaylist.get(pl.id) || [],
+					tracksCount: (tracksByPlaylist.get(pl.id) || []).length
+				}))
+			};
+		} catch (err) {
+			console.warn('getCarRideLibrary D1 error:', err);
+			return {
+				likedTracks,
+				playlists: playlists.map((pl) => ({ ...pl, tracks: [] }))
+			};
+		}
+	}
+
+	// Memory fallback
+	return {
+		likedTracks,
+		playlists: playlists.map((pl) => {
+			const memPl = memoryDb.playlists.get(pl.id);
+			const tracks = ((memPl?.tracks as (SongTrack & { position: number })[] | undefined) || [])
+				.slice()
+				.sort((a, b) => a.position - b.position)
+				.map(({ position: _pos, ...track }) => track);
+			return {
+				...pl,
+				tracks,
+				tracksCount: tracks.length
+			};
+		})
+	};
+}

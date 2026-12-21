@@ -16,11 +16,17 @@ class PlayerStore {
 	private _isExpanded = $state<boolean>(false);
 	private _isQueueOpen = $state<boolean>(false);
 	private _errorMessage = $state<string | null>(null);
+	private _carMode = $state<boolean>(false);
+	private _skippedNotice = $state<string | null>(null);
+	private _autoplayBlocked = $state<boolean>(false);
 
 	// Concurrency & Race-condition token (as per MECHANISM.md §5.1)
 	private _currentRequestId = 0;
 	private _isInitialized = false;
 	private _directAudioEnabled = false;
+	private _consecutiveErrors = 0;
+	private _autoSkipTimer: ReturnType<typeof setTimeout> | null = null;
+	private _noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 	public setDirectAudioMode(enabled: boolean) {
 		this._directAudioEnabled = enabled;
@@ -54,8 +60,50 @@ class PlayerStore {
 	public get errorMessage(): string | null {
 		return this._errorMessage;
 	}
+	public get carMode(): boolean {
+		return this._carMode;
+	}
+	public get skippedNotice(): string | null {
+		return this._skippedNotice;
+	}
+	public get autoplayBlocked(): boolean {
+		return this._autoplayBlocked;
+	}
 	public get currentTrack(): SongTrack | null {
 		return queueStore.currentTrack;
+	}
+
+	public setCarMode(enabled: boolean) {
+		this._carMode = enabled;
+		this._consecutiveErrors = 0;
+		this.clearAutoSkipTimer();
+		if (!enabled) {
+			this.clearSkippedNotice();
+		}
+	}
+
+	public clearSkippedNotice() {
+		if (this._noticeTimer) {
+			clearTimeout(this._noticeTimer);
+			this._noticeTimer = null;
+		}
+		this._skippedNotice = null;
+	}
+
+	private clearAutoSkipTimer() {
+		if (this._autoSkipTimer) {
+			clearTimeout(this._autoSkipTimer);
+			this._autoSkipTimer = null;
+		}
+	}
+
+	private showSkippedNotice(message: string) {
+		this.clearSkippedNotice();
+		this._skippedNotice = message;
+		this._noticeTimer = setTimeout(() => {
+			this._skippedNotice = null;
+			this._noticeTimer = null;
+		}, 3500);
 	}
 
 	public init() {
@@ -65,6 +113,8 @@ class PlayerStore {
 		this.engine = new AudioEngine({
 			onPlay: () => {
 				this._isPlaying = true;
+				this._autoplayBlocked = false;
+				this._consecutiveErrors = 0;
 				this.mediaSession?.updatePlaybackState(true);
 			},
 			onPause: () => {
@@ -141,7 +191,12 @@ class PlayerStore {
 		});
 	}
 
-	public async playTrack(track: SongTrack, queueContext?: SongTrack[], startIndex?: number) {
+	public async playTrack(
+		track: SongTrack,
+		queueContext?: SongTrack[],
+		startIndex?: number,
+		options?: { disableRadio?: boolean }
+	) {
 		this.init();
 		if (queueContext && queueContext.length > 0) {
 			const idx = startIndex !== undefined ? startIndex : queueContext.findIndex((t) => t.videoId === track.videoId);
@@ -153,7 +208,7 @@ class PlayerStore {
 		await this.loadAndPlay(track);
 
 		// If queue has only 1 track, trigger radio continuation (MECHANISM.md §6.2)
-		if (queueStore.tracks.length === 1) {
+		if (!options?.disableRadio && !this._carMode && queueStore.tracks.length === 1) {
 			this.triggerRadioContinuation(track.videoId);
 		}
 	}
@@ -169,8 +224,10 @@ class PlayerStore {
 
 	private async loadAndPlay(track: SongTrack, forceRefresh = false, startPos = 0) {
 		const reqId = ++this._currentRequestId;
+		this.clearAutoSkipTimer();
 		this._isLoading = true;
 		this._errorMessage = null;
+		this._autoplayBlocked = false;
 
 		// Set optimistic metadata
 		this._position = startPos;
@@ -187,6 +244,8 @@ class PlayerStore {
 
 			this._isPlaying = true;
 			this._isLoading = false;
+			this._consecutiveErrors = 0;
+			this._autoplayBlocked = false;
 			this.mediaSession?.updatePlaybackState(true);
 
 			// Record history in background
@@ -194,9 +253,13 @@ class PlayerStore {
 		} catch (err: any) {
 			if (reqId !== this._currentRequestId) return;
 			console.error('Play error:', err);
-			this._isLoading = false;
-			this._isPlaying = false;
-			this._errorMessage = err.message || 'Stream playback failed';
+			if (err?.name === 'NotAllowedError') {
+				this._isLoading = false;
+				this._isPlaying = false;
+				this._autoplayBlocked = true;
+				return;
+			}
+			this.handlePlaybackError(err?.message || 'Stream playback failed');
 		}
 	}
 
@@ -264,6 +327,24 @@ class PlayerStore {
 	}
 
 	public async skipNext() {
+		if (queueStore.tracks.length === 0) {
+			this.pause();
+			this.seek(0);
+			return;
+		}
+
+		// When wrapping around a full shuffled loop in Car Mode, generate a fresh order
+		if (
+			this._carMode &&
+			queueStore.isShuffle &&
+			queueStore.loopMode === 'all' &&
+			queueStore.isAtEndOfCycle()
+		) {
+			const nextStart = queueStore.reshuffleForNewCycle();
+			await this.playIndex(nextStart);
+			return;
+		}
+
 		const nextIdx = queueStore.peekNextIndex();
 		if (nextIdx !== null) {
 			await this.playIndex(nextIdx);
@@ -332,6 +413,24 @@ class PlayerStore {
 		this._isLoading = false;
 		this._isPlaying = false;
 		this._errorMessage = errorMsg || 'Audio stream unavailable';
+
+		if (this._carMode && queueStore.tracks.length > 1) {
+			const maxConsecutive = Math.min(queueStore.tracks.length, 5);
+			this._consecutiveErrors += 1;
+			if (this._consecutiveErrors < maxConsecutive) {
+				const failedTitle = this.currentTrack?.title || 'track';
+				this.showSkippedNotice(`Skipped unavailable: ${failedTitle}`);
+				this.clearAutoSkipTimer();
+				this._autoSkipTimer = setTimeout(() => {
+					this._autoSkipTimer = null;
+					if (this._carMode) {
+						this.skipNext();
+					}
+				}, 1000);
+			} else {
+				this.showSkippedNotice('Unable to play tracks right now');
+			}
+		}
 	}
 
 	private async recordHistory(track: SongTrack) {

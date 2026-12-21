@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { playerStore } from '#lib/stores/player.svelte';
-	import { Home, Search, Library, Heart, Plus, Radio, Disc3, LogOut, Shield } from '@lucide/svelte';
+	import { Home, Search, Library, Heart, Plus, Radio, Disc3, LogOut, Shield, Car } from '@lucide/svelte';
 
 	let isCreatingPlaylist = $state(false);
 	let newPlaylistName = $state('');
@@ -53,6 +53,13 @@
 		>
 			<Library class="w-4 h-4 {page.url.pathname.startsWith('/library') ? 'text-sky-400' : ''}" />
 			Your Library
+		</a>
+		<a
+			href="/car-ride"
+			class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {page.url.pathname.startsWith('/car-ride') ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30' : 'text-zinc-400 hover:text-white hover:bg-white/5'}"
+		>
+			<Car class="w-4 h-4 text-sky-400" />
+			Car Mode
 		</a>
 		{#if user?.role === 'admin'}
 			<a

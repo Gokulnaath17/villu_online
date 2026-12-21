@@ -210,6 +210,63 @@ class QueueStore {
 		return this._loopMode;
 	}
 
+	public isAtEndOfCycle(): boolean {
+		if (this._tracks.length === 0) return false;
+		if (this._isShuffle) {
+			if (this._shuffledIndices.length !== this._tracks.length) return false;
+			return this._shuffledIndices.indexOf(this._currentIndex) === this._shuffledIndices.length - 1;
+		}
+		return this._currentIndex === this._tracks.length - 1;
+	}
+
+	/**
+	 * Re-shuffles queue order when wrapping into a new loop cycle,
+	 * ensuring the first track of the new cycle isn't the track that just finished.
+	 */
+	public reshuffleForNewCycle(): number {
+		const len = this._tracks.length;
+		if (len <= 1) {
+			this._shuffledIndices = len === 1 ? [0] : [];
+			return 0;
+		}
+
+		const lastIdx = this._currentIndex;
+		const pool = Array.from({ length: len }, (_, i) => i);
+		for (let i = pool.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[pool[i], pool[j]] = [pool[j], pool[i]];
+		}
+
+		if (pool[0] === lastIdx) {
+			const swapPos = 1 + Math.floor(Math.random() * (len - 1));
+			[pool[0], pool[swapPos]] = [pool[swapPos], pool[0]];
+		}
+
+		this._shuffledIndices = pool;
+		return pool[0];
+	}
+
+	/**
+	 * Replaces the queue contents while preserving the currently playing track index
+	 * if that track still exists in the new list.
+	 */
+	public replaceTracksPreservingCurrent(newTracks: SongTrack[], currentVideoId?: string | null): number {
+		this._tracks = [...newTracks];
+		if (newTracks.length === 0) {
+			this._currentIndex = 0;
+			this._shuffledIndices = [];
+			return -1;
+		}
+
+		const preservedIdx = currentVideoId
+			? newTracks.findIndex((t) => t.videoId === currentVideoId)
+			: -1;
+
+		this._currentIndex = preservedIdx >= 0 ? preservedIdx : 0;
+		this.generateShuffleIndices(this._currentIndex);
+		return preservedIdx;
+	}
+
 	public peekNextIndex(): number | null {
 		if (this._tracks.length === 0) return null;
 

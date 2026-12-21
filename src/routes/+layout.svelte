@@ -15,6 +15,7 @@
 	let { children }: LayoutProps = $props();
 
 	let isAuthPage = $derived(page.url.pathname === '/login');
+	let isCarModePage = $derived(page.url.pathname.startsWith('/car-ride'));
 	let user = $derived(page.data.user);
 
 	let hasInitialized = false;
@@ -72,6 +73,10 @@
 
 {#if isAuthPage}
 	<main class="h-screen w-screen bg-[#09090b] text-zinc-100 overflow-y-auto">
+		{@render children()}
+	</main>
+{:else if isCarModePage}
+	<main class="h-screen w-screen bg-[#09090b] text-zinc-100 overflow-hidden">
 		{@render children()}
 	</main>
 {:else}

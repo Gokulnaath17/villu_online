@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Search, Disc3, Home, Library, LogOut, Shield } from '@lucide/svelte';
+	import { Search, Disc3, Home, Library, LogOut, Shield, Car } from '@lucide/svelte';
 
 	let searchQuery = $state('');
 	let user = $derived(page.data.user);
@@ -52,6 +52,13 @@
 			title="Library"
 		>
 			<Library class="w-5 h-5" />
+		</a>
+		<a
+			href="/car-ride"
+			class="p-2 rounded-lg text-sky-400 hover:bg-sky-500/10 {page.url.pathname.startsWith('/car-ride') ? 'bg-sky-500/15' : ''}"
+			title="Car Mode"
+		>
+			<Car class="w-5 h-5" />
 		</a>
 		{#if user?.role === 'admin'}
 			<a
