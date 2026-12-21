@@ -3,6 +3,7 @@
 	import { queueStore } from '#lib/stores/queue.svelte';
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { formatTime } from '#lib/utils';
+	import SleepTimerMenu from '#lib/components/SleepTimerMenu.svelte';
 	import {
 		Play,
 		Pause,
@@ -74,14 +75,17 @@
 				<p class="text-sm font-medium text-zinc-300 truncate max-w-xs">{currentTrack.album || 'Villu Online'}</p>
 			</div>
 
-			<button
-				type="button"
-				class="p-2.5 rounded-full bg-white/5 hover:bg-white/10 transition-colors {playerStore.isQueueOpen ? 'text-sky-400' : 'text-zinc-300 hover:text-white'}"
-				onclick={() => playerStore.toggleQueue()}
-				title="Queue"
-			>
-				<ListMusic class="w-6 h-6" />
-			</button>
+			<div class="flex items-center gap-2">
+				<SleepTimerMenu variant="expanded" direction="down" />
+				<button
+					type="button"
+					class="p-2.5 rounded-full bg-white/5 hover:bg-white/10 transition-colors {playerStore.isQueueOpen ? 'text-sky-400' : 'text-zinc-300 hover:text-white'}"
+					onclick={() => playerStore.toggleQueue()}
+					title="Queue"
+				>
+					<ListMusic class="w-6 h-6" />
+				</button>
+			</div>
 		</div>
 
 		<!-- Main Center Stage: Artwork -->

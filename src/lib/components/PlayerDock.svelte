@@ -3,6 +3,7 @@
 	import { queueStore } from '#lib/stores/queue.svelte';
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { formatTime } from '#lib/utils';
+	import SleepTimerMenu from '#lib/components/SleepTimerMenu.svelte';
 	import {
 		Play,
 		Pause,
@@ -195,8 +196,11 @@
 				</div>
 			</div>
 
-			<!-- Right Secondary Controls (Volume, Queue, Expand) -->
-			<div class="flex items-center justify-end gap-3 shrink-0 min-w-fit">
+			<!-- Right Secondary Controls (Sleep Timer, Volume, Queue, Expand) -->
+			<div class="flex items-center justify-end gap-2 sm:gap-3 shrink-0 min-w-fit">
+				<!-- Sleep Timer -->
+				<SleepTimerMenu variant="dock" direction="up" />
+
 				<!-- Queue Toggle -->
 				<button
 					type="button"

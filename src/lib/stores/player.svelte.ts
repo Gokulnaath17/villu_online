@@ -19,6 +19,9 @@ class PlayerStore {
 	private _carMode = $state<boolean>(false);
 	private _skippedNotice = $state<string | null>(null);
 	private _autoplayBlocked = $state<boolean>(false);
+	private _sleepTimerEndAt = $state<number | null>(null);
+	private _sleepTimerRemainingSec = $state<number>(0);
+	private _sleepTimerEndOfTrack = $state<boolean>(false);
 
 	// Concurrency & Race-condition token (as per MECHANISM.md §5.1)
 	private _currentRequestId = 0;
@@ -27,6 +30,7 @@ class PlayerStore {
 	private _consecutiveErrors = 0;
 	private _autoSkipTimer: ReturnType<typeof setTimeout> | null = null;
 	private _noticeTimer: ReturnType<typeof setTimeout> | null = null;
+	private _sleepInterval: ReturnType<typeof setInterval> | null = null;
 
 	public setDirectAudioMode(enabled: boolean) {
 		this._directAudioEnabled = enabled;
@@ -69,6 +73,15 @@ class PlayerStore {
 	public get autoplayBlocked(): boolean {
 		return this._autoplayBlocked;
 	}
+	public get sleepTimerActive(): boolean {
+		return this._sleepTimerEndAt !== null || this._sleepTimerEndOfTrack;
+	}
+	public get sleepTimerRemainingSec(): number {
+		return this._sleepTimerRemainingSec;
+	}
+	public get sleepTimerEndOfTrack(): boolean {
+		return this._sleepTimerEndOfTrack;
+	}
 	public get currentTrack(): SongTrack | null {
 		return queueStore.currentTrack;
 	}
@@ -77,9 +90,53 @@ class PlayerStore {
 		this._carMode = enabled;
 		this._consecutiveErrors = 0;
 		this.clearAutoSkipTimer();
-		if (!enabled) {
+		if (enabled) {
+			this.cancelSleepTimer();
+		} else {
 			this.clearSkippedNotice();
 		}
+	}
+
+	public setSleepTimer(minutes: number) {
+		if (this._carMode) return;
+		this.cancelSleepTimer();
+		const mins = Math.floor(minutes);
+		if (!Number.isFinite(mins) || mins <= 0) return;
+
+		const endAt = Date.now() + mins * 60_000;
+		this._sleepTimerEndAt = endAt;
+		this._sleepTimerRemainingSec = mins * 60;
+		this._sleepInterval = setInterval(() => {
+			this.checkSleepTimer();
+		}, 1000);
+	}
+
+	public setSleepTimerEndOfTrack() {
+		if (this._carMode) return;
+		this.cancelSleepTimer();
+		this._sleepTimerEndOfTrack = true;
+	}
+
+	public cancelSleepTimer() {
+		if (this._sleepInterval) {
+			clearInterval(this._sleepInterval);
+			this._sleepInterval = null;
+		}
+		this._sleepTimerEndAt = null;
+		this._sleepTimerRemainingSec = 0;
+		this._sleepTimerEndOfTrack = false;
+	}
+
+	private checkSleepTimer(): boolean {
+		if (this._sleepTimerEndAt === null) return false;
+		const remainingMs = this._sleepTimerEndAt - Date.now();
+		if (remainingMs <= 0) {
+			this.cancelSleepTimer();
+			this.pause();
+			return true;
+		}
+		this._sleepTimerRemainingSec = Math.ceil(remainingMs / 1000);
+		return false;
 	}
 
 	public clearSkippedNotice() {
@@ -122,6 +179,7 @@ class PlayerStore {
 				this.mediaSession?.updatePlaybackState(false);
 			},
 			onTimeUpdate: (pos, dur) => {
+				if (this.checkSleepTimer()) return;
 				this._position = pos;
 				// True decoded duration patching (MECHANISM.md §5.5)
 				if (dur > 0 && Math.abs(this._duration - dur) > 1) {
@@ -158,14 +216,17 @@ class PlayerStore {
 
 		// Listen to visibilitychange to sync position and prevent background stalls
 		document.addEventListener('visibilitychange', () => {
-			if (!document.hidden && this.engine) {
-				const pos = this.engine.position;
-				const dur = this.engine.duration;
-				if (pos > 0) this._position = pos;
-				if (dur > 0) this._duration = dur;
-				if (this._isPlaying && !this.engine.isPlaying) {
-					// In case browser momentarily paused on lock, attempt seamless resume
-					this.engine.resume().catch(() => {});
+			if (!document.hidden) {
+				if (this.checkSleepTimer()) return;
+				if (this.engine) {
+					const pos = this.engine.position;
+					const dur = this.engine.duration;
+					if (pos > 0) this._position = pos;
+					if (dur > 0) this._duration = dur;
+					if (this._isPlaying && !this.engine.isPlaying) {
+						// In case browser momentarily paused on lock, attempt seamless resume
+						this.engine.resume().catch(() => {});
+					}
 				}
 			}
 		});
@@ -401,6 +462,12 @@ class PlayerStore {
 	}
 
 	private handleTrackEnded() {
+		if (this._sleepTimerEndOfTrack) {
+			this.cancelSleepTimer();
+			this.pause();
+			this.seek(0);
+			return;
+		}
 		if (queueStore.loopMode === 'one') {
 			this.seek(0);
 			this.resume();
