@@ -56,14 +56,19 @@
 </script>
 
 {#if currentTrack}
-	<aside aria-label="Audio Player" class="fixed bottom-0 left-0 md:left-64 right-0 z-30 glass-dock select-none px-4 py-2.5 sm:px-6 sm:py-3 transition-transform duration-300">
-		<!-- Progress advancement bar -->
-		<div class="relative w-full group -top-2.5 sm:-top-3 cursor-pointer">
-			<div class="w-full h-1 bg-white/10 group-hover:h-2 rounded-full overflow-hidden transition-[height] duration-150">
-				<div
-					class="h-full bg-sky-400 group-hover:bg-sky-300 rounded-full relative"
-					style="width: {Math.max(0, Math.min(100, progressPercent))}%"
-				></div>
+	<aside
+		aria-label="Audio Player"
+		class="fixed left-0 right-0 md:left-64 lg:left-[272px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 glass-dock select-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)]"
+	>
+		<!-- Flush Full-Width Bow-String Progress Scrubber -->
+		<div class="relative w-full h-[3px] group cursor-pointer bg-parchment/[0.08]">
+			<div
+				class="h-full bow-progress relative transition-[width] duration-100"
+				style="width: {Math.max(0, Math.min(100, progressPercent))}%"
+			>
+				<span
+					class="hidden md:block absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 rounded-full bg-brass-bright shadow-[0_0_10px_rgba(243,195,101,0.75)] opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+				></span>
 			</div>
 			<input
 				type="range"
@@ -75,16 +80,80 @@
 				onchange={handleScrubberChange}
 				onmousedown={() => (isDraggingScrubber = true)}
 				ontouchstart={() => (isDraggingScrubber = true)}
-				class="absolute inset-0 w-full h-3 opacity-0 cursor-pointer"
+				class="absolute -top-3 inset-x-0 w-full h-7 opacity-0 cursor-pointer z-10"
+				aria-label="Seek progress"
 				title="Seek progress"
 			/>
 		</div>
 
-		<div class="flex items-center justify-between gap-4 max-w-7xl mx-auto">
-			<!-- Track Details (Left) -->
-			<div class="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1 max-w-[42%] sm:max-w-xs md:max-w-sm lg:max-w-md">
+		<!-- ANDROID MOBILE COMPACT MINI-PLAYER (< md) -->
+		<div class="md:hidden h-[64px] px-3 flex items-center gap-2.5">
+			<button
+				type="button"
+				class="flex items-center gap-3 flex-1 min-w-0 text-left h-full py-2"
+				onclick={() => playerStore.toggleExpand()}
+				aria-label="Expand player"
+			>
+				<div class="w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-kudam ring-1 ring-parchment/10 shadow-md">
+					<img
+						src={currentTrack.thumbnail}
+						alt={currentTrack.title}
+						class="w-full h-full object-cover"
+					/>
+				</div>
+				<div class="min-w-0 flex-1">
+					<p class="text-[13px] font-semibold text-parchment truncate leading-tight">
+						{currentTrack.title}
+					</p>
+					<p class="text-[11px] text-sand truncate mt-0.5 leading-tight">
+						{currentTrack.artist}
+					</p>
+				</div>
+			</button>
+
+			<div class="flex items-center gap-0.5 shrink-0">
 				<button
-					class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden shrink-0 group shadow-md bg-zinc-800"
+					type="button"
+					class="w-10 h-10 rounded-full flex items-center justify-center transition-colors active:bg-parchment/10 {isLiked ? 'text-kumkum' : 'text-sand'}"
+					onclick={() => libraryStore.toggleLike(currentTrack)}
+					aria-label={isLiked ? 'Unlike track' : 'Like track'}
+				>
+					<Heart class="w-4.5 h-4.5 {isLiked ? 'fill-kumkum' : ''}" />
+				</button>
+
+				<button
+					type="button"
+					class="w-10 h-10 rounded-full bg-brass text-obsidian flex items-center justify-center shadow-md shadow-brass/25 active:scale-95 transition-transform"
+					onclick={() => playerStore.togglePlay()}
+					aria-label={isPlaying ? 'Pause' : 'Play'}
+				>
+					{#if isLoading}
+						<Loader2 class="w-4.5 h-4.5 animate-spin" />
+					{:else if isPlaying}
+						<Pause class="w-4.5 h-4.5 fill-obsidian" />
+					{:else}
+						<Play class="w-4.5 h-4.5 fill-obsidian translate-x-[1px]" />
+					{/if}
+				</button>
+
+				<button
+					type="button"
+					class="w-10 h-10 rounded-full flex items-center justify-center text-parchment/90 active:bg-parchment/10 transition-colors"
+					onclick={() => playerStore.skipNext()}
+					aria-label="Next track"
+				>
+					<SkipForward class="w-4.5 h-4.5 fill-current" />
+				</button>
+			</div>
+		</div>
+
+		<!-- PC DESKTOP BALANCED 3-COLUMN DOCK (>= md) -->
+		<div class="hidden md:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 h-[82px] px-5 lg:px-8">
+			<!-- Left Column: Track Details -->
+			<div class="flex items-center gap-3.5 min-w-0">
+				<button
+					type="button"
+					class="relative w-13 h-13 rounded-xl overflow-hidden shrink-0 group shadow-lg bg-kudam ring-1 ring-parchment/10"
 					onclick={() => playerStore.toggleExpand()}
 					title="Expand player"
 				>
@@ -94,91 +163,92 @@
 						class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
 					/>
 					<div
-						class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+						class="absolute inset-0 bg-obsidian/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
 					>
-						<Maximize2 class="w-4 h-4 text-white" />
+						<Maximize2 class="w-4 h-4 text-parchment" />
 					</div>
 				</button>
 
 				<div class="min-w-0 flex-1">
 					<button
 						type="button"
-						class="text-sm sm:text-base font-semibold text-zinc-100 truncate hover:text-white cursor-pointer text-left block max-w-full"
+						class="text-sm font-semibold text-parchment truncate hover:text-brass transition-colors cursor-pointer text-left block max-w-full leading-snug"
 						onclick={() => playerStore.toggleExpand()}
 						title={currentTrack.title}
 					>
 						{currentTrack.title}
 					</button>
-					<p class="text-xs sm:text-sm text-zinc-400 truncate mt-0.5" title={currentTrack.artist}>
+					<p class="text-xs text-sand truncate mt-0.5" title={currentTrack.artist}>
 						{currentTrack.artist}
 					</p>
 				</div>
 
 				<button
 					type="button"
-					class="p-2 sm:p-2.5 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white transition-colors shrink-0 hidden sm:block"
+					class="p-2 rounded-full hover:bg-parchment/[0.08] transition-colors shrink-0 {isLiked ? 'text-kumkum' : 'text-sand hover:text-parchment'}"
 					onclick={() => libraryStore.toggleLike(currentTrack)}
 					title={isLiked ? 'Unlike' : 'Like'}
+					aria-label={isLiked ? 'Unlike track' : 'Like track'}
 				>
-					<Heart class="w-4 h-4 sm:w-4.5 sm:h-4.5 {isLiked ? 'text-rose-500 fill-rose-500' : ''}" />
+					<Heart class="w-4.5 h-4.5 {isLiked ? 'fill-kumkum' : ''}" />
 				</button>
 			</div>
 
-			<!-- Center Transport Controls & Timing -->
-			<div class="flex flex-col items-center gap-1 shrink-0 flex-1 max-w-md px-2">
-				<div class="flex items-center gap-3 sm:gap-5">
-					<!-- Shuffle -->
+			<!-- Center Column: Transport Controls (True Dead-Center) -->
+			<div class="flex flex-col items-center gap-1 shrink-0">
+				<div class="flex items-center gap-3 lg:gap-4">
 					<button
 						type="button"
-						class="p-1.5 rounded-full hover:bg-white/10 transition-colors {queueStore.isShuffle ? 'text-sky-400' : 'text-zinc-400 hover:text-zinc-200'}"
+						class="p-1.5 rounded-full hover:bg-parchment/[0.08] transition-colors {queueStore.isShuffle ? 'text-brass' : 'text-sand hover:text-parchment'}"
 						onclick={() => queueStore.toggleShuffle()}
 						title="Shuffle"
+						aria-label="Toggle shuffle"
 					>
 						<Shuffle class="w-4 h-4" />
 					</button>
 
-					<!-- Skip Previous -->
 					<button
 						type="button"
-						class="p-1.5 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white transition-colors"
+						class="p-1.5 rounded-full hover:bg-parchment/[0.08] text-parchment/90 hover:text-parchment transition-colors"
 						onclick={() => playerStore.skipPrevious()}
 						title="Previous"
+						aria-label="Previous track"
 					>
 						<SkipBack class="w-5 h-5 fill-current" />
 					</button>
 
-					<!-- Play / Pause -->
 					<button
 						type="button"
-						class="p-2.5 sm:p-3 rounded-full bg-white hover:bg-zinc-200 text-black shadow-lg hover:scale-105 active:scale-95 transition-all duration-150 flex items-center justify-center"
+						class="w-11 h-11 rounded-full bg-brass hover:bg-brass-bright text-obsidian shadow-lg shadow-brass/25 hover:scale-105 active:scale-95 transition-all duration-150 flex items-center justify-center"
 						onclick={() => playerStore.togglePlay()}
 						title={isPlaying ? 'Pause' : 'Play'}
+						aria-label={isPlaying ? 'Pause' : 'Play'}
 					>
 						{#if isLoading}
-							<Loader2 class="w-5 h-5 animate-spin text-black" />
+							<Loader2 class="w-5 h-5 animate-spin text-obsidian" />
 						{:else if isPlaying}
-							<Pause class="w-5 h-5 fill-black" />
+							<Pause class="w-5 h-5 fill-obsidian" />
 						{:else}
-							<Play class="w-5 h-5 fill-black translate-x-0.5" />
+							<Play class="w-5 h-5 fill-obsidian translate-x-[1px]" />
 						{/if}
 					</button>
 
-					<!-- Skip Next -->
 					<button
 						type="button"
-						class="p-1.5 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white transition-colors"
+						class="p-1.5 rounded-full hover:bg-parchment/[0.08] text-parchment/90 hover:text-parchment transition-colors"
 						onclick={() => playerStore.skipNext()}
 						title="Next"
+						aria-label="Next track"
 					>
 						<SkipForward class="w-5 h-5 fill-current" />
 					</button>
 
-					<!-- Repeat -->
 					<button
 						type="button"
-						class="p-1.5 rounded-full hover:bg-white/10 transition-colors {queueStore.loopMode !== 'off' ? 'text-sky-400' : 'text-zinc-400 hover:text-zinc-200'}"
+						class="p-1.5 rounded-full hover:bg-parchment/[0.08] transition-colors {queueStore.loopMode !== 'off' ? 'text-brass' : 'text-sand hover:text-parchment'}"
 						onclick={() => queueStore.cycleLoopMode()}
 						title={`Repeat: ${queueStore.loopMode}`}
+						aria-label={`Repeat: ${queueStore.loopMode}`}
 					>
 						{#if queueStore.loopMode === 'one'}
 							<Repeat1 class="w-4 h-4" />
@@ -188,39 +258,37 @@
 					</button>
 				</div>
 
-				<!-- Time display -->
-				<div class="flex items-center gap-2 text-[11px] font-mono text-zinc-400 tracking-tight">
+				<div class="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-sand tracking-tight">
 					<span>{formatTime(playerStore.position)}</span>
-					<span>/</span>
+					<span class="text-ash">/</span>
 					<span>{formatTime(playerStore.duration)}</span>
 				</div>
 			</div>
 
-			<!-- Right Secondary Controls (Sleep Timer, Volume, Queue, Expand) -->
-			<div class="flex items-center justify-end gap-2 sm:gap-3 shrink-0 min-w-fit">
-				<!-- Sleep Timer -->
+			<!-- Right Column: Secondary Tools & Volume -->
+			<div class="flex items-center justify-end gap-1.5 lg:gap-2.5 min-w-0">
 				<SleepTimerMenu variant="dock" direction="up" />
 
-				<!-- Queue Toggle -->
 				<button
 					type="button"
-					class="p-2 rounded-full hover:bg-white/10 transition-colors relative {playerStore.isQueueOpen ? 'text-sky-400' : 'text-zinc-400 hover:text-white'}"
+					class="p-2 rounded-full hover:bg-parchment/[0.08] transition-colors relative {playerStore.isQueueOpen ? 'text-brass' : 'text-sand hover:text-parchment'}"
 					onclick={() => playerStore.toggleQueue()}
 					title="Queue"
+					aria-label="Open queue"
 				>
 					<ListMusic class="w-5 h-5" />
 					{#if queueStore.tracks.length > 0}
-						<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-sky-400"></span>
+						<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-brass"></span>
 					{/if}
 				</button>
 
-				<!-- Volume Slider (Desktop) -->
-				<div class="hidden lg:flex items-center gap-2">
+				<div class="hidden lg:flex items-center gap-2 pl-1">
 					<button
 						type="button"
-						class="p-1.5 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+						class="p-1.5 rounded-full hover:bg-parchment/[0.08] text-sand hover:text-parchment transition-colors"
 						onclick={() => playerStore.toggleMute()}
 						title={playerStore.isMuted ? 'Unmute' : 'Mute'}
+						aria-label={playerStore.isMuted ? 'Unmute' : 'Mute'}
 					>
 						{#if playerStore.isMuted || playerStore.volume === 0}
 							<VolumeX class="w-4 h-4" />
@@ -235,17 +303,18 @@
 						step="0.01"
 						value={playerStore.isMuted ? 0 : playerStore.volume}
 						oninput={handleVolumeChange}
-						class="w-20 h-1 bg-white/20 rounded-full appearance-none accent-sky-400 cursor-pointer"
+						class="w-24 brass-slider"
+						aria-label="Volume"
 						title="Volume"
 					/>
 				</div>
 
-				<!-- Expand Player -->
 				<button
 					type="button"
-					class="p-2 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white transition-colors hidden sm:block"
+					class="p-2 rounded-full hover:bg-parchment/[0.08] text-sand hover:text-parchment transition-colors"
 					onclick={() => playerStore.toggleExpand()}
-					title="Expand"
+					title="Expand player"
+					aria-label="Expand player"
 				>
 					<Maximize2 class="w-4 h-4" />
 				</button>

@@ -60,3 +60,10 @@ export interface AuditLog {
 	ipHash?: string;
 	createdAt: number;
 }
+
+export interface DevChoice {
+	track: SongTrack;
+	note?: string;
+	pickedBy: string;
+	updatedAt: number;
+}

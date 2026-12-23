@@ -2,10 +2,12 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { playerStore } from '#lib/stores/player.svelte';
+	import { queueStore } from '#lib/stores/queue.svelte';
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import TrackCard from '#lib/components/TrackCard.svelte';
-	import type { Playlist, SongTrack } from '#lib/types';
-	import { Play, Shuffle, Trash2, Disc3, Loader2, Music } from '@lucide/svelte';
+	import VilluLogo from '#lib/components/VilluLogo.svelte';
+	import type { Playlist } from '#lib/types';
+	import { Play, Shuffle, Music, ArrowLeft } from '@lucide/svelte';
 
 	let playlist = $state<Playlist | null>(null);
 	let isLoading = $state(true);
@@ -30,9 +32,16 @@
 	});
 
 	function playAll() {
-		if (playlist && playlist.tracks && playlist.tracks.length > 0) {
+		if (playlist?.tracks && playlist.tracks.length > 0) {
 			playerStore.playTrack(playlist.tracks[0], playlist.tracks, 0);
 		}
+	}
+
+	function shuffleAll() {
+		if (!playlist?.tracks || playlist.tracks.length === 0) return;
+		const startIdx = Math.floor(Math.random() * playlist.tracks.length);
+		if (!queueStore.isShuffle) queueStore.toggleShuffle();
+		playerStore.playTrack(playlist.tracks[startIdx], playlist.tracks, startIdx);
 	}
 
 	async function removeTrack(videoId: string) {
@@ -43,76 +52,99 @@
 </script>
 
 {#if isLoading}
-	<div class="h-64 flex flex-col items-center justify-center text-zinc-500 gap-3">
-		<Loader2 class="w-8 h-8 animate-spin text-sky-400" />
-		<p class="text-xs font-medium tracking-wide">Loading playlist...</p>
+	<div class="space-y-6">
+		<div class="h-48 rounded-3xl skeleton-warm"></div>
+		<div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+			{#each [0, 1, 2, 3] as i}
+				<div class="h-[68px] rounded-2xl skeleton-warm"></div>
+			{/each}
+		</div>
 	</div>
 {:else if playlist}
-	<div class="space-y-8 animate-in fade-in duration-200">
-		<!-- Playlist Header -->
-		<div class="flex flex-col sm:flex-row items-center sm:items-end gap-6 p-6 rounded-3xl bg-gradient-to-t from-zinc-900 to-zinc-900/40 border border-white/5 shadow-xl">
-			<div class="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl bg-zinc-800 flex items-center justify-center overflow-hidden shadow-2xl shrink-0 ring-1 ring-white/10">
+	<div class="space-y-7 sm:space-y-8 animate-in fade-in duration-200">
+		<a
+			href="/library"
+			class="inline-flex items-center gap-1.5 text-xs font-semibold text-sand hover:text-brass transition-colors"
+		>
+			<ArrowLeft class="w-3.5 h-3.5" />
+			Back to Library
+		</a>
+
+		<!-- Editorial Playlist Header -->
+		<div class="relative overflow-hidden flex flex-col sm:flex-row items-center sm:items-end gap-5 sm:gap-7 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#231914] via-[#17120f] to-[#120e0c] border border-parchment/[0.08] shadow-xl">
+			<div class="pointer-events-none absolute -right-12 -top-12 w-56 h-56 rounded-full bg-brass/[0.08] blur-3xl"></div>
+
+			<div class="relative z-10 w-32 h-32 sm:w-44 sm:h-44 rounded-2xl bg-obsidian flex items-center justify-center overflow-hidden shadow-2xl shrink-0 ring-1 ring-brass/20">
 				{#if playlist.coverUrl}
 					<img src={playlist.coverUrl} alt={playlist.name} class="w-full h-full object-cover" />
 				{:else}
-					<Disc3 class="w-20 h-20 text-zinc-600" />
+					<VilluLogo variant="mark" class="w-24 h-24 opacity-80" />
 				{/if}
 			</div>
 
-			<div class="space-y-3 text-center sm:text-left flex-1 min-w-0">
-				<span class="text-xs font-bold uppercase tracking-wider text-sky-400">Playlist</span>
-				<h2 class="text-2xl sm:text-4xl font-extrabold text-white truncate">
+			<div class="relative z-10 space-y-2.5 text-center sm:text-left flex-1 min-w-0">
+				<span class="text-[11px] font-bold uppercase tracking-[0.2em] text-brass">Playlist</span>
+				<h2 class="font-display text-3xl sm:text-4xl font-semibold text-parchment truncate">
 					{playlist.name}
 				</h2>
 				{#if playlist.description}
-					<p class="text-xs sm:text-sm text-zinc-400 max-w-xl">{playlist.description}</p>
+					<p class="text-xs sm:text-sm text-sand max-w-xl">{playlist.description}</p>
 				{/if}
-				<div class="text-xs text-zinc-500 font-medium">
-					<span>{playlist.tracks?.length || 0} songs</span>
+				<div class="text-xs text-ash font-medium tabular-nums">
+					<span>{playlist.tracks?.length || 0} {playlist.tracks?.length === 1 ? 'song' : 'songs'}</span>
 				</div>
 			</div>
 		</div>
 
 		<!-- Action Buttons -->
-		<div class="flex items-center gap-3">
+		<div class="flex items-center flex-wrap gap-2.5">
 			<button
 				type="button"
-				class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs sm:text-sm transition-all shadow-lg hover:scale-105 active:scale-95 disabled:opacity-50 disabled:hover:scale-100"
+				class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brass hover:bg-brass-bright text-obsidian font-bold text-xs sm:text-sm transition-all shadow-lg shadow-brass/20 hover:scale-105 active:scale-95 disabled:opacity-45 disabled:hover:scale-100"
 				onclick={playAll}
 				disabled={!playlist.tracks || playlist.tracks.length === 0}
 			>
-				<Play class="w-4 h-4 fill-white" />
+				<Play class="w-4 h-4 fill-obsidian translate-x-[1px]" />
 				Play All
+			</button>
+
+			<button
+				type="button"
+				class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-parchment/[0.06] hover:bg-parchment/[0.11] border border-parchment/10 text-parchment font-semibold text-xs sm:text-sm transition-all disabled:opacity-45"
+				onclick={shuffleAll}
+				disabled={!playlist.tracks || playlist.tracks.length === 0}
+			>
+				<Shuffle class="w-4 h-4 text-brass" />
+				Shuffle
 			</button>
 		</div>
 
-		<!-- Tracks List -->
+		<!-- Tracks List (uses clean inline onRemove slot — zero overlap on mobile!) -->
 		{#if !playlist.tracks || playlist.tracks.length === 0}
-			<div class="h-48 flex flex-col items-center justify-center text-center text-zinc-500">
-				<Music class="w-10 h-10 mb-2 stroke-1" />
-				<p class="text-sm font-medium">This playlist is empty</p>
-				<p class="text-xs text-zinc-600 mt-1">Search for tracks and add them using the track options menu</p>
+			<div class="py-16 flex flex-col items-center justify-center text-center text-sand">
+				<Music class="w-10 h-10 mb-3 text-ash stroke-1" />
+				<p class="font-display text-lg text-parchment">This playlist is empty</p>
+				<p class="text-xs text-ash mt-1">Search for songs and add them via the track options menu.</p>
 			</div>
 		{:else}
-			<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+			<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-1.5">
 				{#each playlist.tracks as track, idx}
-					<div class="relative group">
-						<TrackCard {track} index={idx} queueContext={playlist.tracks} showIndex={true} />
-						<button
-							type="button"
-							class="absolute right-28 top-1/2 -translate-y-1/2 p-2 rounded-full text-zinc-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity bg-zinc-900/80 backdrop-blur-sm"
-							onclick={() => removeTrack(track.videoId)}
-							title="Remove from playlist"
-						>
-							<Trash2 class="w-4 h-4" />
-						</button>
-					</div>
+					<TrackCard
+						{track}
+						index={idx}
+						queueContext={playlist.tracks}
+						showIndex={true}
+						onRemove={() => removeTrack(track.videoId)}
+					/>
 				{/each}
 			</div>
 		{/if}
 	</div>
 {:else}
-	<div class="h-64 flex flex-col items-center justify-center text-center text-zinc-500">
-		<p class="text-sm font-medium">Playlist not found</p>
+	<div class="py-20 flex flex-col items-center justify-center text-center text-sand">
+		<p class="font-display text-xl text-parchment">Playlist not found</p>
+		<a href="/library" class="text-xs font-semibold text-brass hover:text-brass-bright mt-2">
+			Return to Library
+		</a>
 	</div>
 {/if}

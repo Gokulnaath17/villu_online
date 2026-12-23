@@ -2,7 +2,8 @@
 	import { page } from '$app/state';
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { playerStore } from '#lib/stores/player.svelte';
-	import { Home, Search, Library, Heart, Plus, Radio, Disc3, LogOut, Shield, Car } from '@lucide/svelte';
+	import VilluLogo from '#lib/components/VilluLogo.svelte';
+	import { Home, Search, Library, Heart, Plus, LogOut, Shield, Car } from '@lucide/svelte';
 
 	let isCreatingPlaylist = $state(false);
 	let newPlaylistName = $state('');
@@ -15,87 +16,124 @@
 		newPlaylistName = '';
 		isCreatingPlaylist = false;
 	}
+
+	function isActive(path: string, exact = false) {
+		return exact ? page.url.pathname === path : page.url.pathname.startsWith(path);
+	}
 </script>
 
-<aside aria-label="Sidebar Navigation" class="w-64 bg-zinc-950/80 border-r border-white/5 flex flex-col h-full shrink-0 select-none hidden md:flex">
+<aside
+	aria-label="Sidebar Navigation"
+	class="relative z-20 hidden md:flex w-64 lg:w-[272px] bg-stage/95 border-r border-parchment/[0.07] flex-col h-full shrink-0 select-none"
+>
 	<!-- Brand Header -->
-	<div class="p-6 pb-4 flex items-center gap-3">
-		<div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
-			<Disc3 class="w-5 h-5 text-white transition-transform {playerStore.isPlaying ? 'animate-spin [animation-duration:10s]' : ''}" />
-		</div>
-		<div>
-			<h1 class="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
-				Villu <span class="text-sky-400">Online</span>
+	<a href="/" class="px-6 pt-6 pb-5 flex items-center gap-3 group">
+		<VilluLogo size="md" playing={playerStore.isPlaying} />
+		<div class="min-w-0">
+			<h1 class="font-display text-lg font-semibold tracking-tight text-parchment leading-none">
+				Villu <span class="text-brass">Online</span>
 			</h1>
-			<p class="text-[11px] text-zinc-500 font-medium">Personal Music Cloud</p>
+			<p class="font-tamil text-[10px] text-brass/65 tracking-wide mt-1 truncate">
+				வில்லுப்பாட்டுக்காரன்
+			</p>
 		</div>
-	</div>
+	</a>
 
 	<!-- Main Navigation Links -->
-	<nav class="px-3 py-2 space-y-1">
+	<nav class="px-3 py-1 space-y-1">
 		<a
 			href="/"
-			class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {page.url.pathname === '/' ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5'}"
+			class="relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all {isActive('/', true)
+				? 'bg-brass/[0.12] text-parchment'
+				: 'text-sand hover:text-parchment hover:bg-parchment/[0.04]'}"
 		>
-			<Home class="w-4 h-4 {page.url.pathname === '/' ? 'text-sky-400' : ''}" />
+			{#if isActive('/', true)}
+				<span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-brass"></span>
+			{/if}
+			<Home class="w-4 h-4 shrink-0 {isActive('/', true) ? 'text-brass' : ''}" />
 			Home
 		</a>
+
 		<a
 			href="/search"
-			class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {page.url.pathname.startsWith('/search') ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5'}"
+			class="relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all {isActive('/search')
+				? 'bg-brass/[0.12] text-parchment'
+				: 'text-sand hover:text-parchment hover:bg-parchment/[0.04]'}"
 		>
-			<Search class="w-4 h-4 {page.url.pathname.startsWith('/search') ? 'text-sky-400' : ''}" />
+			{#if isActive('/search')}
+				<span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-brass"></span>
+			{/if}
+			<Search class="w-4 h-4 shrink-0 {isActive('/search') ? 'text-brass' : ''}" />
 			Search
 		</a>
+
 		<a
 			href="/library"
-			class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {page.url.pathname.startsWith('/library') ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5'}"
+			class="relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all {isActive('/library')
+				? 'bg-brass/[0.12] text-parchment'
+				: 'text-sand hover:text-parchment hover:bg-parchment/[0.04]'}"
 		>
-			<Library class="w-4 h-4 {page.url.pathname.startsWith('/library') ? 'text-sky-400' : ''}" />
+			{#if isActive('/library')}
+				<span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-brass"></span>
+			{/if}
+			<Library class="w-4 h-4 shrink-0 {isActive('/library') ? 'text-brass' : ''}" />
 			Your Library
 		</a>
+
 		<a
 			href="/car-ride"
-			class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {page.url.pathname.startsWith('/car-ride') ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30' : 'text-zinc-400 hover:text-white hover:bg-white/5'}"
+			class="relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all {isActive('/car-ride')
+				? 'bg-brass/[0.14] text-brass border border-brass/25'
+				: 'text-sand hover:text-parchment hover:bg-parchment/[0.04]'}"
 		>
-			<Car class="w-4 h-4 text-sky-400" />
+			<Car class="w-4 h-4 shrink-0 text-brass/90" />
 			Car Mode
 		</a>
+
 		{#if user?.role === 'admin'}
 			<a
 				href="/admin"
-				class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {page.url.pathname.startsWith('/admin') ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30' : 'text-zinc-400 hover:text-white hover:bg-white/5'}"
+				class="relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all {isActive('/admin')
+					? 'bg-brass/[0.14] text-brass border border-brass/25'
+					: 'text-sand hover:text-parchment hover:bg-parchment/[0.04]'}"
 			>
-				<Shield class="w-4 h-4 {page.url.pathname.startsWith('/admin') ? 'text-sky-400' : ''}" />
+				{#if isActive('/admin')}
+					<span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-brass"></span>
+				{/if}
+				<Shield class="w-4 h-4 shrink-0 {isActive('/admin') ? 'text-brass' : ''}" />
 				Admin Center
 			</a>
 		{/if}
 	</nav>
 
-	<!-- Quick Liked Songs Button -->
-	<div class="px-3 pt-2">
+	<!-- Quick Liked Songs Card -->
+	<div class="px-3 pt-3">
 		<a
 			href="/library"
-			class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors group"
+			class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-parchment/[0.03] hover:bg-parchment/[0.06] border border-parchment/[0.06] text-sm font-medium text-parchment/90 hover:text-parchment transition-all"
 		>
-			<div class="w-6 h-6 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center shrink-0 shadow-sm">
-				<Heart class="w-3.5 h-3.5 text-white fill-white" />
+			<div class="w-7 h-7 rounded-lg bg-gradient-to-br from-kumkum to-terracotta flex items-center justify-center shrink-0 shadow-sm shadow-kumkum/30">
+				<Heart class="w-3.5 h-3.5 text-parchment fill-parchment" />
 			</div>
 			<span class="truncate">Liked Songs</span>
 			{#if libraryStore.likedIds.size > 0}
-				<span class="ml-auto text-xs text-zinc-500 font-mono">{libraryStore.likedIds.size}</span>
+				<span class="ml-auto text-[11px] text-sand font-mono tabular-nums">{libraryStore.likedIds.size}</span>
 			{/if}
 		</a>
 	</div>
 
+	<!-- Divider -->
+	<div class="mx-5 my-4 border-t border-parchment/[0.06]"></div>
+
 	<!-- Playlists Header -->
-	<div class="px-6 pt-6 pb-2 flex items-center justify-between">
-		<span class="text-xs uppercase tracking-wider font-semibold text-zinc-500">Playlists</span>
+	<div class="px-5 pb-2 flex items-center justify-between">
+		<span class="text-[10px] uppercase tracking-[0.16em] font-semibold text-ash">Playlists</span>
 		<button
 			type="button"
-			class="p-1 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+			class="p-1.5 rounded-lg hover:bg-brass/15 text-sand hover:text-brass transition-colors"
 			onclick={() => (isCreatingPlaylist = !isCreatingPlaylist)}
 			title="Create Playlist"
+			aria-label="Create Playlist"
 		>
 			<Plus class="w-4 h-4" />
 		</button>
@@ -103,24 +141,24 @@
 
 	<!-- Inline Create Playlist Form -->
 	{#if isCreatingPlaylist}
-		<form onsubmit={handleCreatePlaylist} class="px-4 py-2">
+		<form onsubmit={handleCreatePlaylist} class="px-4 py-2 space-y-2 animate-in fade-in duration-150">
 			<input
 				type="text"
 				bind:value={newPlaylistName}
 				placeholder="Playlist name..."
-				class="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+				class="w-full bg-kudam border border-parchment/10 rounded-xl px-3 py-2 text-xs text-parchment placeholder-ash focus:outline-none focus:border-brass/60"
 			/>
-			<div class="flex justify-end gap-1.5 mt-2">
+			<div class="flex justify-end gap-1.5">
 				<button
 					type="button"
-					class="px-2.5 py-1 text-xs text-zinc-400 hover:text-white"
+					class="px-2.5 py-1 text-xs text-sand hover:text-parchment"
 					onclick={() => (isCreatingPlaylist = false)}
 				>
 					Cancel
 				</button>
 				<button
 					type="submit"
-					class="px-2.5 py-1 text-xs font-semibold bg-sky-500 text-white rounded-md hover:bg-sky-400"
+					class="px-3 py-1 text-xs font-semibold bg-brass text-obsidian rounded-lg hover:bg-brass-bright transition-colors"
 				>
 					Save
 				</button>
@@ -131,50 +169,54 @@
 	<!-- Playlists Scroll List -->
 	<div class="flex-1 overflow-y-auto px-3 py-1 space-y-0.5 min-h-0">
 		{#if libraryStore.playlists.length === 0}
-			<p class="px-3.5 py-3 text-xs text-zinc-500 italic">No custom playlists</p>
+			<p class="px-3 py-3 text-xs text-ash italic">No custom playlists yet</p>
 		{:else}
 			{#each libraryStore.playlists as pl}
+				{@const plActive = page.url.pathname === `/playlist/${pl.id}`}
 				<a
 					href="/playlist/{pl.id}"
-					class="flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/5 transition-colors truncate {page.url.pathname === `/playlist/${pl.id}` ? 'bg-white/10 text-white' : ''}"
+					class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors truncate {plActive
+						? 'bg-brass/[0.12] text-brass'
+						: 'text-sand hover:text-parchment hover:bg-parchment/[0.04]'}"
 				>
 					<span class="truncate">{pl.name}</span>
 					{#if pl.tracksCount !== undefined && pl.tracksCount > 0}
-						<span class="text-[10px] text-zinc-600 font-mono ml-2">{pl.tracksCount}</span>
+						<span class="text-[10px] text-ash font-mono tabular-nums ml-2">{pl.tracksCount}</span>
 					{/if}
 				</a>
 			{/each}
 		{/if}
 	</div>
 
-	<!-- Bottom User & System Pill -->
-	<div class="p-4 border-t border-white/5 space-y-3 shrink-0">
+	<!-- Bottom User & Status -->
+	<div class="p-4 border-t border-parchment/[0.06] space-y-3 shrink-0 bg-obsidian/35">
 		{#if user}
-			<div class="flex items-center justify-between">
+			<div class="flex items-center justify-between gap-2">
 				<div class="flex items-center gap-2.5 min-w-0">
-					<div class="w-7 h-7 rounded-full bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center font-bold text-xs uppercase shrink-0">
+					<div class="w-8 h-8 rounded-full bg-brass/15 text-brass border border-brass/30 flex items-center justify-center font-bold text-xs uppercase shrink-0">
 						{(user.name || user.username || 'U').slice(0, 1)}
 					</div>
 					<div class="min-w-0">
-						<p class="text-xs font-semibold text-zinc-200 truncate">{user.name || user.username}</p>
-						<p class="text-[10px] text-zinc-500 truncate">@{user.username}</p>
+						<p class="text-xs font-semibold text-parchment truncate">{user.name || user.username}</p>
+						<p class="text-[10px] text-ash truncate">@{user.username}</p>
 					</div>
 				</div>
 				<a
 					href="/logout"
-					class="p-2 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+					class="p-2 rounded-lg text-sand hover:text-kumkum-bright hover:bg-kumkum/10 transition-colors"
 					title="Sign out"
+					aria-label="Sign out"
 				>
 					<LogOut class="w-4 h-4" />
 				</a>
 			</div>
 		{/if}
-		<div class="flex items-center justify-between text-xs text-zinc-500 pt-1">
+		<div class="flex items-center justify-between text-[11px] text-ash">
 			<div class="flex items-center gap-2">
-				<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+				<span class="w-1.5 h-1.5 rounded-full bg-leaf"></span>
 				<span>Connected to Edge</span>
 			</div>
-			<span class="font-mono text-[10px] text-zinc-600">v0.1</span>
+			<span class="font-mono text-[10px] text-ash/80">v0.2</span>
 		</div>
 	</div>
 </aside>

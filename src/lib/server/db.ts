@@ -1,4 +1,4 @@
-import type { Playlist, SongTrack, UserSession } from '#lib/types';
+import type { DevChoice, Playlist, SongTrack, UserSession } from '#lib/types';
 
 // In-memory fallback for local dev without D1 binding
 const memoryDb = {
@@ -6,7 +6,8 @@ const memoryDb = {
 	playlists: new Map<string, Playlist & { tracks: (SongTrack & { position: number })[] }>(),
 	likedSongs: new Map<string, Set<string>>(), // userId -> Set of videoIds
 	likedSongsDetails: new Map<string, SongTrack & { likedAt: number }>(),
-	history: [] as { userId: string; track: SongTrack; playedAt: number }[]
+	history: [] as { userId: string; track: SongTrack; playedAt: number }[],
+	devChoice: null as DevChoice | null
 };
 
 export function isValidVideoId(id: unknown): id is string {
@@ -512,4 +513,74 @@ export async function getCarRideLibrary(
 			};
 		})
 	};
+}
+
+// ─── Developer's Choice ("Gokul's Pick") ────────────────────────────────────
+
+const DEV_CHOICE_KEY = 'dev_choice';
+
+export async function getDevChoice(db: D1Database | undefined): Promise<DevChoice | null> {
+	if (db) {
+		try {
+			const row = await db
+				.prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1')
+				.bind(DEV_CHOICE_KEY)
+				.first<{ value: string | null }>();
+
+			if (!row?.value) return null;
+			const parsed = JSON.parse(row.value) as Partial<DevChoice>;
+			if (!parsed?.track) return null;
+			return {
+				track: sanitizeTrack(parsed.track),
+				note: parsed.note ? String(parsed.note).trim().slice(0, 160) : undefined,
+				pickedBy: String(parsed.pickedBy || 'Gokul').slice(0, 60),
+				updatedAt: Number(parsed.updatedAt) || 0
+			};
+		} catch (err) {
+			console.warn('getDevChoice D1 error:', err);
+			return null;
+		}
+	}
+
+	return memoryDb.devChoice;
+}
+
+export async function setDevChoice(
+	db: D1Database | undefined,
+	rawTrack: SongTrack,
+	note: string | undefined,
+	pickedBy: string
+): Promise<DevChoice> {
+	const track = sanitizeTrack(rawTrack);
+	const cleanNote = note ? String(note).trim().slice(0, 160) : undefined;
+	const now = Math.floor(Date.now() / 1000);
+	const choice: DevChoice = {
+		track,
+		note: cleanNote || undefined,
+		pickedBy: String(pickedBy || 'Gokul').trim().slice(0, 60) || 'Gokul',
+		updatedAt: now
+	};
+
+	if (db) {
+		await db
+			.prepare(
+				`INSERT INTO system_settings (key, value, updated_at)
+				 VALUES (?, ?, ?)
+				 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+			)
+			.bind(DEV_CHOICE_KEY, JSON.stringify(choice), now)
+			.run();
+	} else {
+		memoryDb.devChoice = choice;
+	}
+
+	return choice;
+}
+
+export async function clearDevChoice(db: D1Database | undefined): Promise<void> {
+	if (db) {
+		await db.prepare('DELETE FROM system_settings WHERE key = ?').bind(DEV_CHOICE_KEY).run();
+	} else {
+		memoryDb.devChoice = null;
+	}
 }

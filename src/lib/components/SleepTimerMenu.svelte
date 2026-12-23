@@ -75,47 +75,49 @@
 		type="button"
 		onclick={() => (isOpen = !isOpen)}
 		class={variant === 'expanded'
-			? `p-2.5 rounded-full bg-white/5 hover:bg-white/10 transition-colors relative ${isActive ? 'text-sky-400' : 'text-zinc-300 hover:text-white'}`
-			: `p-2 rounded-full hover:bg-white/10 transition-colors relative flex items-center gap-1.5 ${isActive ? 'text-sky-400' : 'text-zinc-400 hover:text-white'}`}
+			? `w-11 h-11 rounded-full bg-parchment/[0.06] hover:bg-parchment/[0.12] border border-parchment/[0.08] flex items-center justify-center transition-colors relative ${isActive ? 'text-brass border-brass/30' : 'text-parchment'}`
+			: `p-2 rounded-full hover:bg-parchment/[0.08] transition-colors relative flex items-center gap-1.5 ${isActive ? 'text-brass' : 'text-sand hover:text-parchment'}`}
 		title={statusLabel}
 		aria-label="Sleep timer"
 		aria-expanded={isOpen}
 	>
-		<Moon class={variant === 'expanded' ? 'w-6 h-6' : 'w-4.5 h-4.5'} />
+		<Moon class={variant === 'expanded' ? 'w-5 h-5' : 'w-4.5 h-4.5'} />
 		{#if variant === 'dock' && isActive && !isEndOfTrack}
-			<span class="hidden sm:inline text-[11px] font-mono text-sky-400 leading-none">
+			<span class="hidden sm:inline text-[11px] font-mono tabular-nums text-brass leading-none">
 				{formatTime(remainingSec)}
 			</span>
 		{/if}
 		{#if isActive}
 			<span
 				class={variant === 'dock' && !isEndOfTrack
-					? 'absolute top-1 right-1 w-2 h-2 rounded-full bg-sky-400 sm:hidden'
-					: 'absolute top-1 right-1 w-2 h-2 rounded-full bg-sky-400'}
+					? 'absolute top-1 right-1 w-2 h-2 rounded-full bg-brass sm:hidden'
+					: 'absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-brass'}
 			></span>
 		{/if}
 	</button>
 
 	{#if isOpen}
 		<div
-			class="absolute right-0 z-50 w-60 rounded-2xl bg-zinc-900/95 backdrop-blur-xl border border-white/10 shadow-2xl p-3 space-y-2.5 animate-in fade-in zoom-in-95 duration-150 {direction === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'}"
+			class="absolute right-0 z-50 w-[min(15.5rem,calc(100vw-2rem))] rounded-2xl bg-kudam/98 backdrop-blur-2xl border border-parchment/10 shadow-2xl shadow-black/70 p-3.5 space-y-2.5 animate-in fade-in zoom-in-95 duration-150 {direction === 'up'
+				? 'bottom-full mb-3'
+				: 'top-full mt-3'}"
 			role="dialog"
 			aria-label="Sleep Timer"
 		>
-			<div class="flex items-center justify-between px-1">
+			<div class="flex items-center justify-between px-0.5">
 				<div>
-					<p class="text-xs font-bold text-white flex items-center gap-1.5">
-						<Moon class="w-3.5 h-3.5 text-sky-400" />
+					<p class="text-xs font-bold text-parchment flex items-center gap-1.5">
+						<Moon class="w-3.5 h-3.5 text-brass" />
 						Sleep Timer
 					</p>
-					<p class="text-[11px] font-mono {isActive ? 'text-sky-400' : 'text-zinc-500'} mt-0.5">
+					<p class="text-[11px] font-mono tabular-nums {isActive ? 'text-brass' : 'text-ash'} mt-0.5">
 						{statusLabel}
 					</p>
 				</div>
 				<button
 					type="button"
 					onclick={() => (isOpen = false)}
-					class="p-1 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+					class="p-1.5 rounded-lg hover:bg-parchment/10 text-sand hover:text-parchment transition-colors"
 					aria-label="Close sleep timer menu"
 				>
 					<X class="w-3.5 h-3.5" />
@@ -127,7 +129,7 @@
 					<button
 						type="button"
 						onclick={() => selectPreset(mins)}
-						class="px-3 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 border border-white/5 hover:border-sky-500/30 text-xs font-semibold text-zinc-200 hover:text-sky-300 transition-colors"
+						class="px-3 py-2 rounded-xl bg-parchment/[0.05] hover:bg-brass/15 border border-parchment/[0.06] hover:border-brass/30 text-xs font-semibold text-parchment hover:text-brass-bright transition-colors"
 					>
 						{mins} min
 					</button>
@@ -137,7 +139,9 @@
 			<button
 				type="button"
 				onclick={selectEndOfTrack}
-				class="w-full px-3 py-2 rounded-xl border text-xs font-semibold transition-colors {isEndOfTrack ? 'bg-sky-500/20 border-sky-500/30 text-sky-300' : 'bg-white/5 hover:bg-sky-500/20 border-white/5 hover:border-sky-500/30 text-zinc-200 hover:text-sky-300'}"
+				class="w-full px-3 py-2 rounded-xl border text-xs font-semibold transition-colors {isEndOfTrack
+					? 'bg-brass/18 border-brass/35 text-brass-bright'
+					: 'bg-parchment/[0.05] hover:bg-brass/15 border-parchment/[0.06] hover:border-brass/30 text-parchment hover:text-brass-bright'}"
 			>
 				End of track
 			</button>
@@ -149,12 +153,12 @@
 					max="720"
 					bind:value={customMinutes}
 					placeholder="Custom min..."
-					class="flex-1 min-w-0 bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+					class="flex-1 min-w-0 bg-obsidian border border-parchment/10 rounded-xl px-2.5 py-1.5 text-xs text-parchment placeholder-ash focus:outline-none focus:border-brass/60"
 				/>
 				<button
 					type="submit"
 					disabled={!customMinutes}
-					class="px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold transition-colors disabled:opacity-40"
+					class="px-3 py-1.5 rounded-xl bg-brass hover:bg-brass-bright text-obsidian text-xs font-bold transition-colors disabled:opacity-40"
 				>
 					Set
 				</button>
@@ -164,7 +168,7 @@
 				<button
 					type="button"
 					onclick={handleCancel}
-					class="w-full px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-xs font-semibold text-rose-400 transition-colors"
+					class="w-full px-3 py-1.5 rounded-xl bg-kumkum/12 hover:bg-kumkum/20 border border-kumkum/25 text-xs font-semibold text-kumkum-bright transition-colors"
 				>
 					Turn off timer
 				</button>
