@@ -37,6 +37,7 @@
 					<input
 						type="search"
 						data-global-search
+						enterkeyhint="search"
 						bind:value={searchQuery}
 						placeholder="Search songs, artists, albums..."
 						class="w-full bg-kudam/85 border border-parchment/[0.09] rounded-full pl-11 pr-12 py-2.5 text-sm text-parchment placeholder-ash focus:outline-none focus:border-brass/60 focus:ring-2 focus:ring-brass/15 transition-all"

@@ -18,7 +18,7 @@ export const GET: RequestHandler = async ({ url, platform, locals }) => {
 		const tracks = await searchTracks(cleanQuery, STREAM_CACHE);
 		return json(tracks, {
 			headers: {
-				'Cache-Control': 'private, max-age=1800'
+				'Cache-Control': tracks.length > 0 ? 'private, max-age=1800' : 'no-store'
 			}
 		});
 	} catch (err: any) {

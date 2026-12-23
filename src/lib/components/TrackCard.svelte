@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import type { SongTrack } from '#lib/types';
 	import { playerStore } from '#lib/stores/player.svelte';
@@ -33,6 +34,9 @@
 	let isMenuOpen = $state(false);
 	let isPlaylistSelectOpen = $state(false);
 	let cardEl = $state<HTMLDivElement | null>(null);
+	let menuBtnEl = $state<HTMLButtonElement | null>(null);
+	let menuEl = $state<HTMLDivElement | null>(null);
+	let menuStyle = $state('');
 
 	let user = $derived(page.data.user);
 	let isAdmin = $derived(user?.role === 'admin');
@@ -90,6 +94,53 @@
 		onRemove?.();
 	}
 
+	function updateMenuPosition() {
+		if (!menuBtnEl || typeof window === 'undefined') return;
+		const rect = menuBtnEl.getBoundingClientRect();
+		const vw = window.innerWidth;
+		const vh = window.innerHeight;
+		const isMobile = vw < 768;
+
+		// Keep clear of sticky top header, PlayerDock, and Android BottomNav
+		const topSafe = isMobile ? 64 : 72;
+		const bottomSafe = isMobile
+			? playerStore.currentTrack
+				? 142
+				: 76
+			: playerStore.currentTrack
+				? 96
+				: 16;
+
+		const spaceBelow = vh - bottomSafe - rect.bottom;
+		const spaceAbove = rect.top - topSafe;
+		const estimatedHeight = isPlaylistSelectOpen ? 360 : 260;
+
+		const openUp = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+		const rightOffset = Math.max(12, vw - rect.right);
+
+		if (openUp) {
+			const maxH = Math.max(150, Math.min(380, spaceAbove - 10));
+			menuStyle = `position: fixed; right: ${rightOffset}px; bottom: ${vh - rect.top + 6}px; max-height: ${maxH}px;`;
+		} else {
+			const maxH = Math.max(150, Math.min(380, spaceBelow - 10));
+			menuStyle = `position: fixed; right: ${rightOffset}px; top: ${rect.bottom + 6}px; max-height: ${maxH}px;`;
+		}
+	}
+
+	async function toggleMenu(e: MouseEvent) {
+		e.stopPropagation();
+		if (isMenuOpen) {
+			isMenuOpen = false;
+			isPlaylistSelectOpen = false;
+			return;
+		}
+		isPlaylistSelectOpen = false;
+		updateMenuPosition();
+		isMenuOpen = true;
+		await tick();
+		updateMenuPosition();
+	}
+
 	function handleWindowClick(e: MouseEvent) {
 		if (isMenuOpen && cardEl && !cardEl.contains(e.target as Node)) {
 			isMenuOpen = false;
@@ -103,9 +154,25 @@
 			isPlaylistSelectOpen = false;
 		}
 	}
+
+	function handleWindowScroll(e: Event) {
+		if (!isMenuOpen) return;
+		if (menuEl && e.target instanceof Node && menuEl.contains(e.target)) return;
+		isMenuOpen = false;
+		isPlaylistSelectOpen = false;
+	}
+
+	function handleWindowResize() {
+		if (isMenuOpen) updateMenuPosition();
+	}
 </script>
 
-<svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeyDown} />
+<svelte:window
+	onclick={handleWindowClick}
+	onkeydown={handleWindowKeyDown}
+	onresize={handleWindowResize}
+	onscrollcapture={handleWindowScroll}
+/>
 
 <div
 	bind:this={cardEl}
@@ -224,13 +291,10 @@
 		<!-- More Options Menu -->
 		<div class="relative">
 			<button
+				bind:this={menuBtnEl}
 				type="button"
 				class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-parchment/[0.08] text-sand hover:text-parchment transition-colors"
-				onclick={(e) => {
-					e.stopPropagation();
-					isMenuOpen = !isMenuOpen;
-					isPlaylistSelectOpen = false;
-				}}
+				onclick={toggleMenu}
 				title="More options"
 				aria-label="More options"
 				aria-expanded={isMenuOpen}
@@ -240,7 +304,9 @@
 
 			{#if isMenuOpen}
 				<div
-					class="absolute right-0 top-full mt-1.5 w-56 rounded-2xl bg-kudam border border-parchment/12 shadow-2xl shadow-black/80 py-1.5 z-40 text-xs text-parchment animate-in fade-in zoom-in-95 duration-150"
+					bind:this={menuEl}
+					style={menuStyle}
+					class="w-56 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl bg-kudam border border-parchment/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] py-1.5 z-[60] text-xs text-parchment animate-in fade-in zoom-in-95 duration-150"
 					onclick={(e) => e.stopPropagation()}
 					onkeydown={(e) => e.stopPropagation()}
 					role="menu"
@@ -267,9 +333,11 @@
 					<button
 						type="button"
 						class="w-full flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-parchment/[0.07] transition-colors text-left"
-						onclick={(e) => {
+						onclick={async (e) => {
 							e.stopPropagation();
 							isPlaylistSelectOpen = !isPlaylistSelectOpen;
+							await tick();
+							updateMenuPosition();
 						}}
 					>
 						<Plus class="w-3.5 h-3.5 text-sand" />

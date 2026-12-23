@@ -4,13 +4,15 @@
 	import { playerStore } from '#lib/stores/player.svelte';
 	import TrackCard from '#lib/components/TrackCard.svelte';
 	import type { SongTrack } from '#lib/types';
-	import { Search, Play, Sparkles, X } from '@lucide/svelte';
+	import { Search, Play, Sparkles, X, AlertCircle, RotateCw } from '@lucide/svelte';
 
 	let query = $state('');
 	let results = $state<SongTrack[]>([]);
 	let isLoading = $state(false);
 	let hasSearched = $state(false);
+	let searchError = $state<string | null>(null);
 	let lastLoadedQuery: string | null = null;
+	let searchRequestId = 0;
 
 	const quickTags = [
 		'Ilaiyaraaja',
@@ -27,23 +29,39 @@
 		if (!term) {
 			results = [];
 			hasSearched = false;
+			searchError = null;
 			return;
 		}
 
+		const requestId = ++searchRequestId;
 		isLoading = true;
 		hasSearched = true;
+		searchError = null;
 		try {
 			const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
+			if (requestId !== searchRequestId) return;
 			if (res.ok) {
-				results = await res.json();
+				results = (await res.json()) as SongTrack[];
 			} else {
+				let msg = `Search failed (${res.status})`;
+				try {
+					const errData = (await res.json()) as { message?: string };
+					if (errData?.message) msg = errData.message;
+				} catch {
+					// keep default message
+				}
+				searchError = msg;
 				results = [];
 			}
 		} catch (err) {
+			if (requestId !== searchRequestId) return;
 			console.error('Search error:', err);
+			searchError = 'Could not reach search service. Please try again.';
 			results = [];
 		} finally {
-			isLoading = false;
+			if (requestId === searchRequestId) {
+				isLoading = false;
+			}
 		}
 	}
 
@@ -116,6 +134,7 @@
 			<input
 				type="search"
 				data-global-search
+				enterkeyhint="search"
 				bind:value={query}
 				placeholder="Search songs, artists, or soundtracks..."
 				class="w-full bg-kudam border border-parchment/10 rounded-2xl pl-12 pr-28 py-3.5 text-sm sm:text-base text-parchment placeholder-ash focus:outline-none focus:border-brass/60 focus:ring-2 focus:ring-brass/15 transition-all shadow-xl shadow-black/30"
@@ -192,6 +211,19 @@
 					{/each}
 				</div>
 			</section>
+		{:else if searchError}
+			<div class="py-16 flex flex-col items-center justify-center text-center text-sand space-y-3">
+				<AlertCircle class="w-10 h-10 text-kumkum-bright stroke-1.5" />
+				<p class="font-display text-lg text-parchment">{searchError}</p>
+				<button
+					type="button"
+					onclick={() => performSearch(query)}
+					class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brass text-obsidian text-xs font-bold hover:bg-brass-bright transition-colors"
+				>
+					<RotateCw class="w-3.5 h-3.5" />
+					Try Again
+				</button>
+			</div>
 		{:else}
 			<div class="py-16 flex flex-col items-center justify-center text-center text-sand">
 				<Search class="w-10 h-10 mb-3 text-ash stroke-1" />
