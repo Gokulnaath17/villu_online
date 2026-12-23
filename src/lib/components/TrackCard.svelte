@@ -4,7 +4,7 @@
 	import { queueStore } from '#lib/stores/queue.svelte';
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { formatTime } from '#lib/utils';
-	import { Play, Pause, Heart, MoreVertical, Plus, ListPlus, Radio, Download, ChevronRight, Check } from '@lucide/svelte';
+	import { Play, Pause, Heart, MoreVertical, Plus, ListPlus, Radio, Download, Check, AlertCircle } from '@lucide/svelte';
 
 	interface Props {
 		track: SongTrack;
@@ -20,6 +20,8 @@
 	let isDownloadSelectOpen = $state(false);
 	let downloadProgress = $state<number | null>(null);
 	let isDownloadComplete = $state(false);
+	let downloadError = $state<string | null>(null);
+	let cardEl = $state<HTMLDivElement | null>(null);
 
 	let isCurrent = $derived(playerStore.currentTrack?.videoId === track.videoId);
 	let isPlaying = $derived(isCurrent && playerStore.isPlaying);
@@ -57,6 +59,22 @@
 		isMenuOpen = false;
 	}
 
+	function handleWindowClick(e: MouseEvent) {
+		if ((isMenuOpen || isDownloadSelectOpen) && cardEl && !cardEl.contains(e.target as Node)) {
+			isMenuOpen = false;
+			isPlaylistSelectOpen = false;
+			isDownloadSelectOpen = false;
+		}
+	}
+
+	function handleWindowKeyDown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && (isMenuOpen || isDownloadSelectOpen)) {
+			isMenuOpen = false;
+			isPlaylistSelectOpen = false;
+			isDownloadSelectOpen = false;
+		}
+	}
+
 	async function handleDownload(format: 'm4a' | 'webm' | 'opus', e: MouseEvent) {
 		e.stopPropagation();
 		if (downloadProgress !== null) return;
@@ -65,6 +83,7 @@
 		isMenuOpen = false;
 		downloadProgress = 0;
 		isDownloadComplete = false;
+		downloadError = null;
 
 		try {
 			const params = new URLSearchParams({
@@ -73,7 +92,24 @@
 				artist: track.artist
 			});
 			const res = await fetch(`/api/download/${track.videoId}?${params}`);
-			if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+			if (!res.ok) {
+				const errText = await res.text().catch(() => '');
+				throw new Error(errText || `Download failed (${res.status})`);
+			}
+
+			const actualMime =
+				res.headers.get('content-type')?.split(';')[0]?.trim() ||
+				(format === 'webm' || format === 'opus' ? 'audio/webm' : 'audio/mp4');
+			const headerExt = res.headers.get('x-download-ext');
+			const actualExt =
+				headerExt ||
+				(actualMime === 'audio/webm'
+					? 'webm'
+					: actualMime === 'audio/ogg'
+						? 'opus'
+						: actualMime === 'video/mp4'
+							? 'mp4'
+							: 'm4a');
 
 			const contentLengthHeader = res.headers.get('content-length');
 			const contentLength = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
@@ -81,7 +117,7 @@
 
 			if (!reader) {
 				const blob = await res.blob();
-				saveBlob(blob, format);
+				saveBlob(blob, actualExt);
 				downloadProgress = 100;
 				isDownloadComplete = true;
 				resetTracker();
@@ -105,31 +141,37 @@
 				}
 			}
 
+			if (chunks.length === 0 || receivedBytes === 0) {
+				throw new Error('Received empty audio file');
+			}
+
 			downloadProgress = 100;
 			isDownloadComplete = true;
 
-			const mimeType = format === 'webm' ? 'audio/webm' : format === 'opus' ? 'audio/ogg' : 'audio/mp4';
-			const blob = new Blob(chunks as BlobPart[], { type: mimeType });
-			saveBlob(blob, format);
+			const blob = new Blob(chunks as BlobPart[], { type: actualMime });
+			saveBlob(blob, actualExt);
 			resetTracker();
-		} catch (err) {
+		} catch (err: any) {
 			console.error('Download error:', err);
 			downloadProgress = null;
 			isDownloadComplete = false;
+			downloadError = err?.message || 'Download failed';
+			setTimeout(() => {
+				downloadError = null;
+			}, 3500);
 		}
 	}
 
-	function saveBlob(blob: Blob, format: string) {
+	function saveBlob(blob: Blob, ext: string) {
 		const objectUrl = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = objectUrl;
-		const ext = format === 'opus' ? 'opus' : format === 'webm' ? 'webm' : 'm4a';
 		const safeTitle = `${track.artist} - ${track.title}`.replace(/[/\\?%*:|"<>]/g, '_');
 		a.download = `${safeTitle}.${ext}`;
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
-		URL.revokeObjectURL(objectUrl);
+		setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 	}
 
 	function resetTracker() {
@@ -140,7 +182,10 @@
 	}
 </script>
 
+<svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeyDown} />
+
 <div
+	bind:this={cardEl}
 	class="group relative flex items-center gap-3.5 sm:gap-4 px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-2xl transition-all duration-200 cursor-pointer select-none hover:bg-white/[0.06] {isCurrent ? 'bg-white/[0.08]' : ''}"
 	onclick={handlePlay}
 	role="button"
@@ -209,17 +254,20 @@
 	<div class="relative shrink-0">
 		<button
 			type="button"
-			class="p-2 sm:p-2.5 rounded-full hover:bg-white/10 transition-colors shrink-0 {downloadProgress !== null ? 'text-sky-400' : 'text-zinc-400 hover:text-white'}"
+			class="p-2 sm:p-2.5 rounded-full hover:bg-white/10 transition-colors shrink-0 {downloadError ? 'text-rose-400' : downloadProgress !== null ? 'text-sky-400' : 'text-zinc-400 hover:text-white'}"
 			onclick={(e) => {
 				e.stopPropagation();
 				if (downloadProgress !== null) return;
+				downloadError = null;
 				isDownloadSelectOpen = !isDownloadSelectOpen;
 				isMenuOpen = false;
 			}}
-			title={downloadProgress !== null ? `Downloading: ${downloadProgress}%` : 'Download song'}
+			title={downloadError ? downloadError : downloadProgress !== null ? `Downloading: ${downloadProgress}%` : 'Download song'}
 		>
 			{#if isDownloadComplete}
 				<Check class="w-4 h-4 text-emerald-400" />
+			{:else if downloadError}
+				<AlertCircle class="w-4 h-4 text-rose-400" />
 			{:else if downloadProgress !== null}
 				<!-- Live Download Progress Tracker -->
 				<div class="relative flex items-center justify-center w-5 h-5">
@@ -271,15 +319,8 @@
 					class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left text-zinc-200 transition-colors"
 					onclick={(e) => handleDownload('webm', e)}
 				>
-					<span class="font-medium">WebM Audio</span>
-					<span class="text-[9px] font-bold text-violet-400 bg-violet-500/10 px-1.5 py-0.5 rounded border border-violet-500/20">WebM</span>
-				</button>
-				<button
-					class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left text-zinc-200 transition-colors"
-					onclick={(e) => handleDownload('opus', e)}
-				>
-					<span class="font-medium">Opus Audio</span>
-					<span class="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">Opus</span>
+					<span class="font-medium">WebM (Opus)</span>
+					<span class="text-[9px] font-bold text-violet-400 bg-violet-500/10 px-1.5 py-0.5 rounded border border-violet-500/20">Opus</span>
 				</button>
 			</div>
 		{/if}

@@ -12,7 +12,9 @@ export interface StreamData {
 	url: string;
 	itag?: number;
 	codec?: string;
+	mimeType?: string;
 	bitrate?: number;
+	userAgent?: string;
 	expiresAt?: number; // epoch ms
 	fromCache?: boolean;
 }

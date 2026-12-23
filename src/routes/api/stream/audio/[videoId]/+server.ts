@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { resolveStream } from '#lib/server/stream';
+import { resolveStream, DEFAULT_STREAM_USER_AGENT } from '#lib/server/stream';
 import { getBindings } from '#lib/server/cf';
 import { isValidVideoId } from '#lib/server/db';
 import { getSystemSetting } from '#lib/server/admin';
@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ params, platform, request, locals })
 		const clientRange = request.headers.get('range');
 
 		const upstreamHeaders: Record<string, string> = {
-			'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+			'User-Agent': stream.userAgent || DEFAULT_STREAM_USER_AGENT,
 			'Accept': '*/*'
 		};
 		if (clientRange) {
@@ -40,6 +40,7 @@ export const GET: RequestHandler = async ({ params, platform, request, locals })
 			console.warn(`Upstream audio fetch status: ${upstreamRes.status} for ${videoId}, retrying fresh...`);
 			// If upstream returned error (e.g. 403 expired), retry with fresh stream resolution
 			const freshStream = await resolveStream(videoId, STREAM_CACHE, true, effectiveCookie);
+			upstreamHeaders['User-Agent'] = freshStream.userAgent || DEFAULT_STREAM_USER_AGENT;
 			upstreamRes = await fetch(freshStream.url, {
 				headers: upstreamHeaders,
 				redirect: 'follow'
