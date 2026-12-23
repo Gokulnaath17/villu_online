@@ -22,14 +22,46 @@
 		Smartphone,
 		Lock,
 		Sparkles,
-		Check
+		Check,
+		Activity,
+		Copy,
+		Loader2,
+		Search,
+		Database
 	} from '@lucide/svelte';
+
+	interface SearchDiagTier {
+		tier: string;
+		status: number | null;
+		bytes: number;
+		parsed: number;
+		ok: boolean;
+		note?: string;
+	}
+
+	interface SearchDiagReport {
+		query: string;
+		count: number;
+		fromCache: string | null;
+		hasCookie: boolean;
+		allTiersErrored: boolean;
+		diagnostics: SearchDiagTier[];
+		sample: { videoId: string; title: string; artist: string; thumbnail: string; duration: number } | null;
+	}
 
 	let { data, form }: PageProps = $props();
 
-	let activeTab = $state<'users' | 'logs' | 'sessions' | 'history' | 'settings'>('users');
+	let activeTab = $state<'users' | 'logs' | 'sessions' | 'history' | 'settings' | 'diagnostics'>('users');
 	let isCreateModalOpen = $state(false);
 	let devNoteDraft = $state('');
+
+	// Diagnostics state
+	let diagQuery = $state('Ilaiyaraaja');
+	let diagLoading = $state(false);
+	let diagError = $state<string | null>(null);
+	let diagReport = $state<SearchDiagReport | null>(null);
+	let diagStreamId = $state('BePN-RC56a8');
+	let copiedDiag = $state(false);
 
 	onMount(() => {
 		devChoiceStore.load();
@@ -64,6 +96,43 @@
 	async function handleSaveDevNote(e: SubmitEvent) {
 		e.preventDefault();
 		await devChoiceStore.updateNote(devNoteDraft);
+	}
+
+	async function runSearchDiag(e?: SubmitEvent) {
+		e?.preventDefault();
+		const q = diagQuery.trim();
+		if (!q) return;
+		diagLoading = true;
+		diagError = null;
+		try {
+			const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&debug=1`, { cache: 'no-store' });
+			if (!res.ok) {
+				diagError = `HTTP ${res.status}: ${await res.text().catch(() => 'Request failed')}`;
+				diagReport = null;
+			} else {
+				diagReport = (await res.json()) as SearchDiagReport;
+			}
+		} catch (err: any) {
+			diagError = err?.message || 'Network error';
+			diagReport = null;
+		} finally {
+			diagLoading = false;
+		}
+	}
+
+	async function copyDiagnosticsJson() {
+		const payload = {
+			health: data.diagnosticsHealth,
+			searchReport: diagReport,
+			streamCheck: (form as any)?.streamCheck ?? null
+		};
+		try {
+			await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+			copiedDiag = true;
+			setTimeout(() => (copiedDiag = false), 2000);
+		} catch {
+			// ignore clipboard errors
+		}
 	}
 </script>
 
@@ -171,6 +240,16 @@
 			{#if data.hasCustomCookie}
 				<span class="w-1.5 h-1.5 rounded-full bg-leaf animate-pulse"></span>
 			{/if}
+		</button>
+		<button
+			type="button"
+			class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap {activeTab === 'diagnostics'
+				? 'bg-brass/[0.16] text-brass-bright shadow-sm'
+				: 'text-sand hover:text-parchment'}"
+			onclick={() => (activeTab = 'diagnostics')}
+		>
+			<Activity class="w-3.5 h-3.5" />
+			Diagnostics
 		</button>
 	</div>
 
@@ -638,6 +717,243 @@
 						<p class="text-sand leading-relaxed">
 							With a streaming cookie saved above, Villu serves native <code class="text-leaf">audio/mp4</code> streams that keep playing uninterrupted on lock.
 						</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- TAB 6: DEVELOPER DIAGNOSTICS -->
+	{#if activeTab === 'diagnostics'}
+		<div class="space-y-6">
+			<!-- Top Summary & Copy JSON -->
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+				<div>
+					<h3 class="font-display text-lg font-semibold text-parchment flex items-center gap-2">
+						<Activity class="w-4.5 h-4.5 text-brass" />
+						Developer Diagnostics
+					</h3>
+					<p class="text-xs text-sand mt-0.5">
+						Live edge search probes, stream candidate checks, and D1/KV health (no secrets exposed).
+					</p>
+				</div>
+				<button
+					type="button"
+					onclick={copyDiagnosticsJson}
+					class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-kudam hover:bg-kudam-hover border border-parchment/10 text-xs font-semibold text-parchment transition-colors self-start sm:self-auto"
+				>
+					{#if copiedDiag}
+						<Check class="w-3.5 h-3.5 text-leaf" />
+						Copied JSON
+					{:else}
+						<Copy class="w-3.5 h-3.5 text-brass" />
+						Copy Report JSON
+					{/if}
+				</button>
+			</div>
+
+			<!-- 1. Search Tier Live Probe -->
+			<div class="rounded-3xl border border-brass/25 bg-stage/75 p-5 sm:p-6 shadow-xl space-y-4">
+				<div>
+					<h4 class="text-sm font-bold text-parchment flex items-center gap-2">
+						<Search class="w-4 h-4 text-brass" />
+						Search Tier Probe (Bypasses Cache)
+					</h4>
+					<p class="text-xs text-sand mt-0.5">
+						Runs each YouTube search tier from Cloudflare's edge and reports exact HTTP status, bytes, and parsed tracks.
+					</p>
+				</div>
+
+				<form onsubmit={runSearchDiag} class="flex flex-col sm:flex-row gap-2">
+					<input
+						type="text"
+						bind:value={diagQuery}
+						placeholder="Test search query (e.g. Ilaiyaraaja)..."
+						class="flex-1 bg-obsidian border border-parchment/10 rounded-xl px-3.5 py-2.5 text-xs text-parchment placeholder-ash focus:outline-none focus:border-brass/60"
+					/>
+					<button
+						type="submit"
+						disabled={diagLoading || !diagQuery.trim()}
+						class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brass hover:bg-brass-bright text-obsidian text-xs font-bold transition-colors disabled:opacity-50 shrink-0"
+					>
+						{#if diagLoading}
+							<Loader2 class="w-3.5 h-3.5 animate-spin" />
+							Probing...
+						{:else}
+							Run Search Check
+						{/if}
+					</button>
+				</form>
+
+				{#if diagError}
+					<div class="p-3 rounded-xl bg-kumkum/12 border border-kumkum/30 text-kumkum-bright text-xs font-mono break-all">
+						{diagError}
+					</div>
+				{/if}
+
+				{#if diagReport}
+					<div class="flex flex-wrap gap-2 text-[11px] font-mono tabular-nums">
+						<span class="px-2.5 py-1 rounded-full bg-kudam border border-parchment/10 text-parchment">
+							Tracks: <strong class="text-brass">{diagReport.count}</strong>
+						</span>
+						<span class="px-2.5 py-1 rounded-full bg-kudam border border-parchment/10 text-parchment">
+							Cookie: <strong class={diagReport.hasCookie ? 'text-leaf' : 'text-sand'}>{diagReport.hasCookie ? 'present' : 'default consent'}</strong>
+						</span>
+						<span class="px-2.5 py-1 rounded-full bg-kudam border border-parchment/10 text-parchment">
+							All errored: <strong class={diagReport.allTiersErrored ? 'text-kumkum-bright' : 'text-leaf'}>{diagReport.allTiersErrored ? 'yes' : 'no'}</strong>
+						</span>
+					</div>
+
+					<div class="overflow-x-auto rounded-2xl border border-parchment/[0.07]">
+						<table class="w-full text-left text-xs min-w-[520px]">
+							<thead class="bg-parchment/[0.03] border-b border-parchment/[0.06] text-ash uppercase tracking-[0.12em] text-[10px]">
+								<tr>
+									<th class="px-4 py-2.5 font-semibold">Tier</th>
+									<th class="px-4 py-2.5 font-semibold">HTTP</th>
+									<th class="px-4 py-2.5 font-semibold">Size</th>
+									<th class="px-4 py-2.5 font-semibold">Parsed</th>
+									<th class="px-4 py-2.5 font-semibold">Note</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-parchment/[0.05] font-mono text-[11px]">
+								{#each diagReport.diagnostics as d}
+									<tr>
+										<td class="px-4 py-2.5 text-parchment font-semibold">{d.tier}</td>
+										<td class="px-4 py-2.5">
+											<span class="px-2 py-0.5 rounded-full text-[10px] font-bold {d.ok && d.status === 200
+												? 'bg-leaf/15 text-leaf'
+												: 'bg-kumkum/15 text-kumkum-bright'}">
+												{d.status ?? 'ERR'}
+											</span>
+										</td>
+										<td class="px-4 py-2.5 text-sand tabular-nums">{(d.bytes / 1024).toFixed(1)} KB</td>
+										<td class="px-4 py-2.5 tabular-nums {d.parsed > 0 ? 'text-brass-bright font-bold' : 'text-ash'}">{d.parsed}</td>
+										<td class="px-4 py-2.5 text-sand break-all">{d.note || '—'}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+
+					{#if diagReport.sample}
+						<div class="flex items-center gap-3 p-3 rounded-2xl bg-kudam/70 border border-parchment/[0.07]">
+							<img src={diagReport.sample.thumbnail} alt={diagReport.sample.title} class="w-12 h-12 rounded-xl object-cover shrink-0" />
+							<div class="min-w-0">
+								<p class="text-[10px] uppercase tracking-wider text-brass font-semibold">First Match</p>
+								<p class="text-xs font-semibold text-parchment truncate">{diagReport.sample.title}</p>
+								<p class="text-[11px] text-sand truncate">{diagReport.sample.artist} • <span class="font-mono">{diagReport.sample.videoId}</span></p>
+							</div>
+						</div>
+					{/if}
+				{/if}
+			</div>
+
+			<!-- 2. Stream Resolver Probe -->
+			<div class="rounded-3xl border border-parchment/[0.08] bg-stage/75 p-5 sm:p-6 shadow-xl space-y-4">
+				<div>
+					<h4 class="text-sm font-bold text-parchment flex items-center gap-2">
+						<Radio class="w-4 h-4 text-brass" />
+						Stream Resolver Check
+					</h4>
+					<p class="text-xs text-sand mt-0.5">
+						Checks how many playable audio candidates resolve for a video ID (signed URLs are never returned).
+					</p>
+				</div>
+
+				<form method="POST" action="?/checkStream" use:enhance class="flex flex-col sm:flex-row gap-2">
+					<input
+						type="text"
+						name="videoId"
+						bind:value={diagStreamId}
+						placeholder="11-char videoId (e.g. BePN-RC56a8)"
+						class="flex-1 bg-obsidian border border-parchment/10 rounded-xl px-3.5 py-2.5 text-xs font-mono text-parchment placeholder-ash focus:outline-none focus:border-brass/60"
+					/>
+					<button
+						type="submit"
+						class="px-4 py-2.5 rounded-xl bg-parchment/[0.08] hover:bg-brass/20 border border-parchment/10 hover:border-brass/30 text-parchment hover:text-brass-bright text-xs font-semibold transition-colors shrink-0"
+					>
+						Check Stream
+					</button>
+				</form>
+
+				{#if (form as any)?.streamCheck}
+					{@const sc = (form as any).streamCheck}
+					<div class="space-y-2">
+						<p class="text-xs text-sand">
+							<span class="font-mono text-brass">{sc.videoId}</span>: <strong class="text-parchment">{sc.count}</strong> candidate(s)
+						</p>
+						{#if sc.candidates.length > 0}
+							<div class="flex flex-wrap gap-2">
+								{#each sc.candidates as c}
+									<span class="px-2.5 py-1 rounded-xl bg-kudam border border-parchment/[0.08] text-[11px] font-mono text-parchment">
+										itag {c.itag ?? '?'} • {c.codec} • {Math.round(c.bitrate / 1000)}kbps
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/if}
+			</div>
+
+			<!-- 3. Bindings, D1 & KV Health -->
+			<div class="rounded-3xl border border-parchment/[0.08] bg-stage/75 p-5 sm:p-6 shadow-xl space-y-4">
+				<div class="flex items-center justify-between flex-wrap gap-2">
+					<h4 class="text-sm font-bold text-parchment flex items-center gap-2">
+						<Database class="w-4 h-4 text-brass" />
+						Bindings & Storage Health
+					</h4>
+					<span class="text-[10px] font-mono text-ash">Checked {data.diagnosticsHealth.checkedAt}</span>
+				</div>
+
+				<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+					<div class="p-3.5 rounded-2xl bg-kudam/70 border border-parchment/[0.06]">
+						<p class="text-[10px] uppercase tracking-wider text-ash">D1 Database</p>
+						<p class="font-semibold mt-1 {data.diagnosticsHealth.dbBound ? 'text-leaf' : 'text-kumkum-bright'}">
+							{data.diagnosticsHealth.dbBound ? 'Connected' : 'Missing'}
+						</p>
+					</div>
+					<div class="p-3.5 rounded-2xl bg-kudam/70 border border-parchment/[0.06]">
+						<p class="text-[10px] uppercase tracking-wider text-ash">KV Cache</p>
+						<p class="font-semibold mt-1 {data.diagnosticsHealth.kvOk ? 'text-leaf' : 'text-kumkum-bright'}">
+							{data.diagnosticsHealth.kvOk ? `OK (${data.diagnosticsHealth.kvCounts.total} keys)` : data.diagnosticsHealth.kvBound ? 'Error' : 'Missing'}
+						</p>
+					</div>
+					<div class="p-3.5 rounded-2xl bg-kudam/70 border border-parchment/[0.06]">
+						<p class="text-[10px] uppercase tracking-wider text-ash">YT Cookie Source</p>
+						<p class="font-semibold mt-1 uppercase font-mono text-brass">
+							{data.diagnosticsHealth.cookieSource}
+						</p>
+					</div>
+					<div class="p-3.5 rounded-2xl bg-kudam/70 border border-parchment/[0.06]">
+						<p class="text-[10px] uppercase tracking-wider text-ash">Dev's Choice</p>
+						<p class="font-semibold mt-1 {data.diagnosticsHealth.hasDevChoice ? 'text-brass-bright' : 'text-sand'}">
+							{data.diagnosticsHealth.hasDevChoice ? 'Set' : 'Not set'}
+						</p>
+					</div>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+					<div class="p-4 rounded-2xl bg-obsidian/60 border border-parchment/[0.06] space-y-2">
+						<p class="text-[10px] uppercase tracking-[0.14em] text-ash font-semibold">D1 Row Counts</p>
+						<div class="grid grid-cols-2 gap-y-1.5 font-mono text-[11px]">
+							{#each Object.entries(data.diagnosticsHealth.dbCounts) as [tbl, cnt]}
+								<span class="text-sand">{tbl}</span>
+								<span class="text-right tabular-nums {cnt >= 0 ? 'text-parchment' : 'text-kumkum-bright'}">{cnt >= 0 ? cnt : 'ERR'}</span>
+							{/each}
+						</div>
+					</div>
+					<div class="p-4 rounded-2xl bg-obsidian/60 border border-parchment/[0.06] space-y-2">
+						<p class="text-[10px] uppercase tracking-[0.14em] text-ash font-semibold">KV Key Prefixes (first 100)</p>
+						<div class="grid grid-cols-2 gap-y-1.5 font-mono text-[11px]">
+							<span class="text-sand">search:*</span>
+							<span class="text-right tabular-nums text-parchment">{data.diagnosticsHealth.kvCounts.search}</span>
+							<span class="text-sand">radio:*</span>
+							<span class="text-right tabular-nums text-parchment">{data.diagnosticsHealth.kvCounts.radio}</span>
+							<span class="text-sand">stream:*</span>
+							<span class="text-right tabular-nums text-parchment">{data.diagnosticsHealth.kvCounts.stream}</span>
+							<span class="text-sand">other</span>
+							<span class="text-right tabular-nums text-parchment">{data.diagnosticsHealth.kvCounts.other}</span>
+						</div>
 					</div>
 				</div>
 			</div>
