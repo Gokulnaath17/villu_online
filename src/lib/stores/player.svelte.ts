@@ -1,6 +1,7 @@
 import { AudioEngine } from '#lib/audio/engine';
 import { MediaSessionManager } from '#lib/audio/media-session';
 import { queueStore } from '#lib/stores/queue.svelte';
+import { isB2TrackId } from '#lib/track-id';
 import type { SongTrack, StreamData } from '#lib/types';
 
 class PlayerStore {
@@ -269,7 +270,12 @@ class PlayerStore {
 		await this.loadAndPlay(track);
 
 		// If queue has only 1 track, trigger radio continuation (MECHANISM.md §6.2)
-		if (!options?.disableRadio && !this._carMode && queueStore.tracks.length === 1) {
+		if (
+			!options?.disableRadio &&
+			!this._carMode &&
+			!isB2TrackId(track.videoId) &&
+			queueStore.tracks.length === 1
+		) {
 			this.triggerRadioContinuation(track.videoId);
 		}
 	}
@@ -297,9 +303,12 @@ class PlayerStore {
 
 		// Use the robust proxied audio stream route (guarantees universal browser playback without CORS or IP blocks)
 		const audioProxyUrl = `/api/stream/audio/${track.videoId}`;
+		const isStorageTrack = isB2TrackId(track.videoId);
 
 		try {
-			await this.engine?.playUrl(track.videoId, audioProxyUrl, startPos);
+			await this.engine?.playUrl(track.videoId, audioProxyUrl, startPos, {
+				allowYouTubeFallback: !isStorageTrack
+			});
 
 			if (reqId !== this._currentRequestId) return;
 

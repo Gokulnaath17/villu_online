@@ -9,6 +9,7 @@
 	import VilluLogo from '#lib/components/VilluLogo.svelte';
 	import PlayingBars from '#lib/components/PlayingBars.svelte';
 	import { getGreeting, formatTime } from '#lib/utils';
+	import { PERSONAL_STORAGE_PLAYLIST_ID } from '#lib/track-id';
 	import type { SongTrack } from '#lib/types';
 	import {
 		Play,
@@ -22,7 +23,9 @@
 		Pencil,
 		Trash2,
 		Check,
-		X
+		X,
+		HardDrive,
+		ChevronRight
 	} from '@lucide/svelte';
 
 	interface Section {
@@ -45,6 +48,7 @@
 	let isDevCurrent = $derived(devTrack ? playerStore.currentTrack?.videoId === devTrack.videoId : false);
 	let isDevPlaying = $derived(isDevCurrent && playerStore.isPlaying);
 	let isDevLiked = $derived(devTrack ? libraryStore.isLiked(devTrack.videoId) : false);
+	let storagePlaylist = $derived(libraryStore.storagePlaylist);
 
 	onMount(() => {
 		greeting = getGreeting();
@@ -341,6 +345,52 @@
 			>
 				Browse Songs
 			</a>
+		</section>
+	{/if}
+
+	<!-- Subtle Personal Object Storage Strip -->
+	{#if storagePlaylist}
+		<section aria-label="Personal Object Storage">
+			<div class="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-kudam/50 hover:bg-kudam/80 border border-parchment/[0.06] hover:border-brass/20 transition-all">
+				<a
+					href="/playlist/{PERSONAL_STORAGE_PLAYLIST_ID}"
+					class="flex items-center gap-3 min-w-0 flex-1 group"
+				>
+					<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brass/25 to-[#332212] border border-brass/20 flex items-center justify-center shrink-0">
+						<HardDrive class="w-4 h-4 text-brass" />
+					</div>
+					<div class="min-w-0">
+						<p class="text-xs sm:text-[13px] font-semibold text-parchment/90 group-hover:text-parchment truncate">
+							{storagePlaylist.name}
+						</p>
+						<p class="text-[11px] text-ash truncate tabular-nums">
+							{storagePlaylist.tracksCount || 0} {storagePlaylist.tracksCount === 1 ? 'track' : 'tracks'} · Private bucket
+						</p>
+					</div>
+				</a>
+
+				<div class="flex items-center gap-1.5 shrink-0">
+					{#if storagePlaylist.tracks && storagePlaylist.tracks.length > 0}
+						<button
+							type="button"
+							onclick={() => playAll(storagePlaylist.tracks!)}
+							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-parchment/[0.06] hover:bg-brass hover:text-obsidian border border-parchment/[0.08] text-parchment/90 text-[11px] font-semibold transition-all"
+							title="Play Personal Object Storage"
+							aria-label="Play Personal Object Storage"
+						>
+							<Play class="w-3 h-3 fill-current translate-x-[0.5px]" />
+							Play
+						</button>
+					{/if}
+					<a
+						href="/playlist/{PERSONAL_STORAGE_PLAYLIST_ID}"
+						class="w-8 h-8 rounded-full flex items-center justify-center text-sand hover:text-brass hover:bg-parchment/[0.06] transition-colors"
+						aria-label="Open Personal Object Storage"
+					>
+						<ChevronRight class="w-4 h-4" />
+					</a>
+				</div>
+			</div>
 		</section>
 	{/if}
 

@@ -7,6 +7,7 @@
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { devChoiceStore } from '#lib/stores/dev-choice.svelte';
 	import { formatTime } from '#lib/utils';
+	import { isB2TrackId } from '#lib/track-id';
 	import PlayingBars from '#lib/components/PlayingBars.svelte';
 	import {
 		Play,
@@ -246,7 +247,7 @@
 
 	<!-- Duration (PC / tablet) -->
 	<div class="hidden sm:block text-xs text-ash font-mono tabular-nums tracking-tight shrink-0 pr-1">
-		{formatTime(track.duration)}
+		{track.duration > 0 || !isB2TrackId(track.videoId) ? formatTime(track.duration) : '—'}
 	</div>
 
 	<!-- Actions Cluster -->

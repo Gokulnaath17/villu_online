@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Personal Object Storage">
+  <defs>
+    <radialGradient id="glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#e3a84f" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#5c281c" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#120e0c" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="disc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f3c365"/>
+      <stop offset="55%" stop-color="#c98d35"/>
+      <stop offset="100%" stop-color="#7c4e1c"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#211814"/>
+      <stop offset="55%" stop-color="#16110f"/>
+      <stop offset="100%" stop-color="#0f0c0a"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="48" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="48" fill="url(#glow)"/>
+
+  <!-- Subtle vinyl grooves -->
+  <circle cx="256" cy="242" r="168" fill="none" stroke="#f5ebdc" stroke-opacity="0.06" stroke-width="2"/>
+  <circle cx="256" cy="242" r="142" fill="none" stroke="#e3a84f" stroke-opacity="0.1" stroke-width="1.5"/>
+  <circle cx="256" cy="242" r="116" fill="none" stroke="#f5ebdc" stroke-opacity="0.06" stroke-width="1.5"/>
+
+  <!-- Central platter / bucket vault emblem -->
+  <circle cx="256" cy="242" r="88" fill="#18120f" stroke="url(#disc)" stroke-width="3.5"/>
+  <circle cx="256" cy="242" r="64" fill="none" stroke="#e3a84f" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="4 7"/>
+
+  <!-- Minimal stacked storage rings -->
+  <g fill="none" stroke="url(#disc)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="256" cy="214" rx="34" ry="12"/>
+    <path d="M222 214v54c0 6.6 15.2 12 34 12s34-5.4 34-12v-54"/>
+    <path d="M222 241c0 6.6 15.2 12 34 12s34-5.4 34-12"/>
+  </g>
+
+  <!-- Accent dot -->
+  <circle cx="256" cy="214" r="5" fill="#f3c365"/>
+
+  <!-- Subtle footer bar -->
+  <rect x="172" y="388" width="168" height="4" rx="2" fill="#e3a84f" fill-opacity="0.35"/>
+  <rect x="214" y="406" width="84" height="3" rx="1.5" fill="#f5ebdc" fill-opacity="0.18"/>
+</svg>

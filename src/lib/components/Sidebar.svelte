@@ -3,7 +3,8 @@
 	import { libraryStore } from '#lib/stores/library.svelte';
 	import { playerStore } from '#lib/stores/player.svelte';
 	import VilluLogo from '#lib/components/VilluLogo.svelte';
-	import { Home, Search, Library, Heart, Plus, LogOut, Shield, Car } from '@lucide/svelte';
+	import { PERSONAL_STORAGE_PLAYLIST_ID, PERSONAL_STORAGE_PLAYLIST_NAME } from '#lib/track-id';
+	import { Home, Search, Library, Heart, Plus, LogOut, Shield, Car, HardDrive } from '@lucide/svelte';
 
 	let isCreatingPlaylist = $state(false);
 	let newPlaylistName = $state('');
@@ -106,8 +107,8 @@
 		{/if}
 	</nav>
 
-	<!-- Quick Liked Songs Card -->
-	<div class="px-3 pt-3">
+	<!-- Quick Liked Songs & Personal Storage Cards -->
+	<div class="px-3 pt-3 space-y-1.5">
 		<a
 			href="/library"
 			class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-parchment/[0.03] hover:bg-parchment/[0.06] border border-parchment/[0.06] text-sm font-medium text-parchment/90 hover:text-parchment transition-all"
@@ -120,6 +121,24 @@
 				<span class="ml-auto text-[11px] text-sand font-mono tabular-nums">{libraryStore.likedIds.size}</span>
 			{/if}
 		</a>
+
+		{#if libraryStore.storagePlaylist}
+			{@const storageActive = page.url.pathname === `/playlist/${PERSONAL_STORAGE_PLAYLIST_ID}`}
+			<a
+				href="/playlist/{PERSONAL_STORAGE_PLAYLIST_ID}"
+				class="flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all {storageActive
+					? 'bg-brass/[0.12] border-brass/30 text-brass-bright'
+					: 'bg-parchment/[0.025] hover:bg-parchment/[0.06] border-parchment/[0.06] text-parchment/85 hover:text-parchment'}"
+			>
+				<div class="w-7 h-7 rounded-lg bg-gradient-to-br from-brass/30 to-[#3d2914] border border-brass/25 flex items-center justify-center shrink-0">
+					<HardDrive class="w-3.5 h-3.5 text-brass-bright" />
+				</div>
+				<span class="truncate text-[13px]">{PERSONAL_STORAGE_PLAYLIST_NAME}</span>
+				{#if (libraryStore.storagePlaylist.tracksCount ?? 0) > 0}
+					<span class="ml-auto text-[11px] text-sand font-mono tabular-nums">{libraryStore.storagePlaylist.tracksCount}</span>
+				{/if}
+			</a>
+		{/if}
 	</div>
 
 	<!-- Divider -->

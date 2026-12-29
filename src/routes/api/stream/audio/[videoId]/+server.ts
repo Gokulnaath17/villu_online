@@ -1,27 +1,45 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { resolveStream, DEFAULT_STREAM_USER_AGENT } from '#lib/server/stream';
+import { fetchB2AudioStream } from '#lib/server/b2';
 import { getBindings } from '#lib/server/cf';
-import { isValidVideoId } from '#lib/server/db';
+import { isB2TrackId, isValidTrackId } from '#lib/track-id';
 import { getSystemSetting } from '#lib/server/admin';
 
 export const GET: RequestHandler = async ({ params, platform, request, locals }) => {
 	if (!locals.user) throw error(401, 'Unauthorized');
 
 	const { videoId } = params;
-	if (!isValidVideoId(videoId)) {
+	if (!isValidTrackId(videoId)) {
 		throw error(400, 'Invalid videoId format');
 	}
 
-	const { DB, STREAM_CACHE, YOUTUBE_COOKIE } = getBindings(platform);
+	const bindings = getBindings(platform);
+	const { DB, STREAM_CACHE, YOUTUBE_COOKIE } = bindings;
+	const clientRange = request.headers.get('range');
+
+	if (isB2TrackId(videoId)) {
+		try {
+			const { response: upstreamRes, contentType } = await fetchB2AudioStream(
+				bindings,
+				STREAM_CACHE,
+				videoId,
+				clientRange
+			);
+			return makeAudioResponse(upstreamRes, clientRange, contentType, 3600);
+		} catch (err: any) {
+			console.error(`B2 audio stream proxy error for ${videoId}:`, err);
+			const msg = err?.message || 'Failed to stream storage audio';
+			const status = msg.includes('not found') ? 404 : 502;
+			throw error(status, msg);
+		}
+	}
+
 	const dbCookie = await getSystemSetting(DB, 'youtube_cookie');
 	const effectiveCookie = YOUTUBE_COOKIE || dbCookie || undefined;
 
 	try {
 		const stream = await resolveStream(videoId, STREAM_CACHE, false, effectiveCookie);
-
-		// Only forward Range header if client actually requested one
-		const clientRange = request.headers.get('range');
 
 		const upstreamHeaders: Record<string, string> = {
 			'User-Agent': stream.userAgent || DEFAULT_STREAM_USER_AGENT,
@@ -57,13 +75,18 @@ export const GET: RequestHandler = async ({ params, platform, request, locals })
 	}
 };
 
-function makeAudioResponse(res: Response, requestedRange: string | null): Response {
+function makeAudioResponse(
+	res: Response,
+	requestedRange: string | null,
+	overrideContentType?: string,
+	cacheMaxAgeSec = 14400
+): Response {
 	const headers = new Headers();
 	// Preserve upstream content-type so browser media demuxers handle container formats accurately
-	const contentType = res.headers.get('content-type') || 'video/mp4';
+	const contentType = overrideContentType || res.headers.get('content-type') || 'video/mp4';
 	headers.set('Content-Type', contentType);
 	headers.set('Accept-Ranges', 'bytes');
-	headers.set('Cache-Control', 'private, max-age=14400');
+	headers.set('Cache-Control', `private, max-age=${cacheMaxAgeSec}`);
 
 	const contentRange = res.headers.get('content-range');
 	if (contentRange && requestedRange) {

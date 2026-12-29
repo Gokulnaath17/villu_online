@@ -1,4 +1,10 @@
 import type { DevChoice, Playlist, SongTrack, UserSession } from '#lib/types';
+import {
+	PERSONAL_STORAGE_COVER,
+	isB2TrackId,
+	isValidTrackId,
+	isYouTubeVideoId
+} from '#lib/track-id';
 
 // In-memory fallback for local dev without D1 binding
 const memoryDb = {
@@ -11,23 +17,28 @@ const memoryDb = {
 };
 
 export function isValidVideoId(id: unknown): id is string {
-	return typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id);
+	return isYouTubeVideoId(id);
 }
 
 export function sanitizeTrack(track: any): SongTrack {
 	if (!track || typeof track !== 'object') {
 		throw new Error('Invalid track payload');
 	}
-	if (!isValidVideoId(track.videoId)) {
+	if (!isValidTrackId(track.videoId)) {
 		throw new Error('Invalid videoId format');
 	}
+	const isB2 = isB2TrackId(track.videoId);
+	const fallbackThumb = isB2
+		? PERSONAL_STORAGE_COVER
+		: `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`;
 	return {
 		videoId: track.videoId,
 		title: String(track.title || 'Unknown Title').slice(0, 200),
 		artist: String(track.artist || 'Unknown Artist').slice(0, 200),
-		thumbnail: String(track.thumbnail || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`).slice(0, 500),
+		thumbnail: String(track.thumbnail || fallbackThumb).slice(0, 500),
 		duration: Math.max(0, Math.min(86400, Number(track.duration) || 0)),
-		album: track.album ? String(track.album).slice(0, 200) : undefined
+		album: track.album ? String(track.album).slice(0, 200) : undefined,
+		source: isB2 ? 'b2' : 'youtube'
 	};
 }
 
@@ -251,7 +262,7 @@ export async function removeTrackFromPlaylist(
 	playlistId: string,
 	videoId: string
 ): Promise<void> {
-	if (!isValidVideoId(videoId)) {
+	if (!isValidTrackId(videoId)) {
 		throw new Error('Invalid videoId');
 	}
 

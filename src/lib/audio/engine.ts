@@ -70,6 +70,7 @@ export class AudioEngine {
 	private nativeAudio: HTMLAudioElement | null = null;
 	private activeSourceType: 'native' | 'youtube' = 'youtube';
 	private preferDirectAudio: boolean = true;
+	private allowYouTubeFallback: boolean = true;
 	private silentAudio: HTMLAudioElement | null = null;
 	private progressTimer: any = null;
 	private volume: number = 1.0;
@@ -229,6 +230,13 @@ export class AudioEngine {
 
 			this.nativeAudio.addEventListener('error', () => {
 				if (this.activeSourceType === 'native') {
+					if (!this.allowYouTubeFallback) {
+						this.isPlayingState = false;
+						this.releaseWakeLock();
+						this.callbacks.onLoading(false);
+						this.callbacks.onError('Unable to stream audio file from storage');
+						return;
+					}
 					console.warn('Native audio error occurred, falling back to YouTube IFrame player...');
 					this.activeSourceType = 'youtube';
 					if (this.currentVideoId) {
@@ -446,16 +454,22 @@ export class AudioEngine {
 	}
 
 	/**
-	 * Play a track by its YouTube videoId and optional direct proxy streamUrl.
+	 * Play a track by its video/track ID and optional direct proxy streamUrl.
 	 */
-	public async playUrl(videoId: string, streamUrl?: string, startPos: number = 0): Promise<void> {
+	public async playUrl(
+		videoId: string,
+		streamUrl?: string,
+		startPos: number = 0,
+		options?: { allowYouTubeFallback?: boolean }
+	): Promise<void> {
 		this.preloadTriggered = false;
 		this.currentVideoId = videoId;
 		this.currentStreamUrl = streamUrl || null;
+		this.allowYouTubeFallback = options?.allowYouTubeFallback ?? true;
 		this.callbacks.onLoading(true);
 
-		// If direct audio streaming is preferred and a streamUrl is provided, attempt native <audio>
-		if (this.preferDirectAudio && streamUrl && this.nativeAudio) {
+		// If direct audio streaming is preferred (or required, e.g. B2 storage tracks), attempt native <audio>
+		if ((this.preferDirectAudio || !this.allowYouTubeFallback) && streamUrl && this.nativeAudio) {
 			try {
 				// Pause YouTube player if active
 				if (this.ytPlayer && this.ytPlayerReady && typeof this.ytPlayer.pauseVideo === 'function') {
@@ -476,9 +490,21 @@ export class AudioEngine {
 				this.acquireWakeLock();
 				return;
 			} catch (err) {
+				if (!this.allowYouTubeFallback) {
+					this.isPlayingState = false;
+					this.releaseWakeLock();
+					this.callbacks.onLoading(false);
+					throw err;
+				}
 				console.warn('Direct native audio play failed, falling back to YouTube IFrame:', err);
 				// Fall through to YouTube IFrame
 			}
+		}
+
+		if (!this.allowYouTubeFallback) {
+			this.isPlayingState = false;
+			this.callbacks.onLoading(false);
+			throw new Error('Direct audio stream unavailable');
 		}
 
 		// Fallback or default: YouTube IFrame Engine
@@ -528,9 +554,20 @@ export class AudioEngine {
 				await this.nativeAudio.play();
 				return;
 			} catch (err) {
+				if (!this.allowYouTubeFallback) {
+					this.isPlayingState = false;
+					this.releaseWakeLock();
+					throw err;
+				}
 				console.warn('Native audio resume failed, attempting YouTube fallback:', err);
 				this.activeSourceType = 'youtube';
 			}
+		}
+
+		if (!this.allowYouTubeFallback) {
+			this.isPlayingState = false;
+			this.releaseWakeLock();
+			return;
 		}
 
 		if (this.ytPlayer && this.ytPlayerReady && typeof this.ytPlayer.playVideo === 'function') {

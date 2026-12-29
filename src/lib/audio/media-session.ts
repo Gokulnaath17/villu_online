@@ -55,16 +55,25 @@ export class MediaSessionManager {
 	public updateMetadata(track: SongTrack) {
 		if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
 
+		const thumbLower = (track.thumbnail || '').toLowerCase();
+		const mimeType = thumbLower.endsWith('.svg')
+			? 'image/svg+xml'
+			: thumbLower.endsWith('.png')
+				? 'image/png'
+				: thumbLower.endsWith('.webp')
+					? 'image/webp'
+					: 'image/jpeg';
+
 		navigator.mediaSession.metadata = new MediaMetadata({
 			title: track.title,
 			artist: track.artist,
 			album: track.album || 'Villu Online',
 			artwork: [
-				{ src: track.thumbnail, sizes: '96x96', type: 'image/jpeg' },
-				{ src: track.thumbnail, sizes: '128x128', type: 'image/jpeg' },
-				{ src: track.thumbnail, sizes: '192x192', type: 'image/jpeg' },
-				{ src: track.thumbnail, sizes: '256x256', type: 'image/jpeg' },
-				{ src: track.thumbnail, sizes: '512x512', type: 'image/jpeg' }
+				{ src: track.thumbnail, sizes: '96x96', type: mimeType },
+				{ src: track.thumbnail, sizes: '128x128', type: mimeType },
+				{ src: track.thumbnail, sizes: '192x192', type: mimeType },
+				{ src: track.thumbnail, sizes: '256x256', type: mimeType },
+				{ src: track.thumbnail, sizes: '512x512', type: mimeType }
 			]
 		});
 	}

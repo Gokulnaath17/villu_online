@@ -5,7 +5,8 @@
 	import { queueStore } from '#lib/stores/queue.svelte';
 	import TrackCard from '#lib/components/TrackCard.svelte';
 	import VilluLogo from '#lib/components/VilluLogo.svelte';
-	import { Heart, ListMusic, History, Play, Plus, Shuffle } from '@lucide/svelte';
+	import { PERSONAL_STORAGE_PLAYLIST_ID } from '#lib/track-id';
+	import { Heart, ListMusic, History, Play, Plus, Shuffle, HardDrive } from '@lucide/svelte';
 
 	let activeTab = $state<'liked' | 'playlists' | 'history'>('liked');
 	let isCreatingPlaylist = $state(false);
@@ -13,6 +14,7 @@
 
 	let likedTracks = $derived(libraryStore.likedTracks);
 	let playlists = $derived(libraryStore.playlists);
+	let storagePlaylist = $derived(libraryStore.storagePlaylist);
 	let history = $derived(libraryStore.history);
 
 	onMount(() => {
@@ -72,7 +74,7 @@
 				onclick={() => (activeTab = 'playlists')}
 			>
 				<ListMusic class="w-3.5 h-3.5" />
-				Playlists <span class="tabular-nums opacity-75">({playlists.length})</span>
+				Playlists <span class="tabular-nums opacity-75">({playlists.length + (storagePlaylist ? 1 : 0)})</span>
 			</button>
 			<button
 				type="button"
@@ -179,7 +181,7 @@
 				</form>
 			{/if}
 
-			{#if playlists.length === 0}
+			{#if playlists.length === 0 && !storagePlaylist}
 				<div class="py-16 flex flex-col items-center justify-center text-center text-sand">
 					<ListMusic class="w-9 h-9 mb-3 stroke-1 text-ash" />
 					<p class="font-display text-lg text-parchment">No playlists yet</p>
@@ -187,6 +189,26 @@
 				</div>
 			{:else}
 				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5">
+					{#if storagePlaylist}
+						<a
+							href="/playlist/{PERSONAL_STORAGE_PLAYLIST_ID}"
+							class="group p-3 sm:p-4 rounded-2xl bg-kudam/70 hover:bg-kudam-hover border border-brass/15 hover:border-brass/35 transition-all duration-200 block text-left"
+						>
+							<div class="relative w-full aspect-square rounded-xl bg-obsidian flex items-center justify-center mb-3 overflow-hidden shadow-md ring-1 ring-brass/20 group-hover:scale-[1.02] transition-transform">
+								{#if storagePlaylist.coverUrl}
+									<img src={storagePlaylist.coverUrl} alt={storagePlaylist.name} class="w-full h-full object-cover" />
+								{:else}
+									<HardDrive class="w-12 h-12 text-brass/75" />
+								{/if}
+							</div>
+							<h4 class="text-sm font-semibold text-parchment truncate">{storagePlaylist.name}</h4>
+							<p class="text-xs text-sand mt-0.5 tabular-nums flex items-center gap-1.5">
+								<span>{storagePlaylist.tracksCount || 0} {storagePlaylist.tracksCount === 1 ? 'track' : 'tracks'}</span>
+								<span class="text-ash">•</span>
+								<span class="text-brass/80">Storage</span>
+							</p>
+						</a>
+					{/if}
 					{#each playlists as pl}
 						<a
 							href="/playlist/{pl.id}"

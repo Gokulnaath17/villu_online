@@ -5,6 +5,7 @@ export interface SongTrack {
 	thumbnail: string;
 	duration: number; // in seconds
 	album?: string;
+	source?: 'youtube' | 'b2';
 }
 
 export interface StreamData {
@@ -26,6 +27,8 @@ export interface Playlist {
 	description?: string;
 	coverUrl?: string;
 	isPublic?: boolean;
+	isReadOnly?: boolean;
+	source?: 'db' | 'b2';
 	createdAt: number;
 	updatedAt: number;
 	tracksCount?: number;

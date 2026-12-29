@@ -1,9 +1,11 @@
 import type { Playlist, SongTrack } from '#lib/types';
+import { PERSONAL_STORAGE_PLAYLIST_ID } from '#lib/track-id';
 
 class LibraryStore {
 	private _likedIds = $state<Set<string>>(new Set());
 	private _likedTracks = $state<SongTrack[]>([]);
 	private _playlists = $state<Playlist[]>([]);
+	private _storagePlaylist = $state<Playlist | null>(null);
 	private _history = $state<SongTrack[]>([]);
 	private _isLoading = $state<boolean>(false);
 
@@ -15,6 +17,9 @@ class LibraryStore {
 	}
 	public get playlists(): Playlist[] {
 		return this._playlists;
+	}
+	public get storagePlaylist(): Playlist | null {
+		return this._storagePlaylist;
 	}
 	public get history(): SongTrack[] {
 		return this._history;
@@ -30,7 +35,12 @@ class LibraryStore {
 	public async loadAll() {
 		this._isLoading = true;
 		try {
-			await Promise.all([this.loadLikes(), this.loadPlaylists(), this.loadHistory()]);
+			await Promise.all([
+				this.loadLikes(),
+				this.loadPlaylists(),
+				this.loadStoragePlaylist(),
+				this.loadHistory()
+			]);
 		} finally {
 			this._isLoading = false;
 		}
@@ -98,6 +108,21 @@ class LibraryStore {
 		} catch (err) {
 			console.warn('Load playlists error:', err);
 		}
+	}
+
+	public async loadStoragePlaylist(forceRefresh = false): Promise<Playlist | null> {
+		try {
+			const query = forceRefresh ? '?refresh=true' : '';
+			const res = await fetch(`/api/playlists/${PERSONAL_STORAGE_PLAYLIST_ID}${query}`);
+			if (res.ok) {
+				const pl = (await res.json()) as Playlist;
+				this._storagePlaylist = pl;
+				return pl;
+			}
+		} catch (err) {
+			console.warn('Load storage playlist error:', err);
+		}
+		return null;
 	}
 
 	public async createPlaylist(name: string, description?: string): Promise<Playlist | null> {
